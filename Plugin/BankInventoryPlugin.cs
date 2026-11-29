@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Unity.Mono;
 using BepInEx.Unity.Mono.Configuration;
@@ -10,7 +10,7 @@ using OS.Items;
 
 namespace BankInventoryMod
 {
-	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.9.1")]
+	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.9.2")]
 	public class BankInventoryPlugin : BaseUnityPlugin
 	{
 		private BankStorage bank;
@@ -48,6 +48,7 @@ namespace BankInventoryMod
 
 			SceneManager.sceneLoaded += OnSceneLoaded;
 			EnsureBankExists();
+			BankBackup.Init();
 
 			// Harmony patches:
 			//  1) Storage.TakeAll() empties the bank data but never refreshes the page
@@ -60,11 +61,11 @@ namespace BankInventoryMod
 			try
 			{
 				Harmony harmony = new Harmony("com.juanberta.obenseuer.bankinventory.takeallfix");
-				harmony.Patch(AccessTools.Method(typeof(Storage), "TakeAll"),
-					postfix: new HarmonyMethod(typeof(BankPatches), nameof(BankPatches.StorageTakeAllPostfix)));
-				harmony.Patch(AccessTools.Method(typeof(SlotController), "MoveToOtherInventory",
+				try { harmony.Patch(AccessTools.Method(typeof(Storage), "TakeAll"),
+					postfix: new HarmonyMethod(typeof(BankPatches), nameof(BankPatches.StorageTakeAllPostfix))); } catch (System.Exception ex) { Logger.LogError("Patch skipped (Take All fix): " + ex.Message); }
+				try { harmony.Patch(AccessTools.Method(typeof(SlotController), "MoveToOtherInventory",
 						new System.Type[] { typeof(SlotController), typeof(int), typeof(int).MakeByRefType() }),
-					prefix: new HarmonyMethod(typeof(BankPatches), nameof(BankPatches.MoveToOtherInventoryPrefix)));
+					prefix: new HarmonyMethod(typeof(BankPatches), nameof(BankPatches.MoveToOtherInventoryPrefix))); } catch (System.Exception ex) { Logger.LogError("Patch skipped (move fix): " + ex.Message); }
 				// 3) Cold loads (Continue / Load from the main menu) keep the bank
 				//    GameObject inactive because the world doesn't exist yet. The game's
 				//    save/load hook loop (SaveController.ExecuteChildSaveLoadFunctions)
@@ -74,22 +75,24 @@ namespace BankInventoryMod
 				//    save ("items vanished after resuming"). Activate the bank around the
 				//    DontDestroyOnLoad hook pass so the special hooks always fire (it
 				//    stays active once the world loads).
-				harmony.Patch(AccessTools.Method(typeof(SaveController), "ExecuteDontDestroyOnLoadSaveLoadFunctions"),
-					prefix: new HarmonyMethod(typeof(BankPatches), nameof(BankPatches.DontDestroyOnLoadHooksPrefix)));
+				try { harmony.Patch(AccessTools.Method(typeof(SaveController), "ExecuteDontDestroyOnLoadSaveLoadFunctions"),
+					prefix: new HarmonyMethod(typeof(BankPatches), nameof(BankPatches.DontDestroyOnLoadHooksPrefix))); } catch (System.Exception ex) { Logger.LogError("Patch skipped (cold load hook): " + ex.Message); }
 				// 4) The bank is a freezer: stored food doesn't spoil.
-				BankFreezer.Patch(harmony);
+				try { BankFreezer.Patch(harmony); } catch (System.Exception ex) { Logger.LogError("Patch skipped (freezer): " + ex.Message); }
 				// 5) Tooltip guard: the game's ToolTip.ValueToString crashes for items marked
 				//    not-usable that carry an owner whose shop isn't loaded, which leaves the
 				//    info panel half-updated (stale icon, wrong item shown).
-				TooltipGuard.Patch(harmony);
+				try { TooltipGuard.Patch(harmony); } catch (System.Exception ex) { Logger.LogError("Patch skipped (tooltip guard): " + ex.Message); }
 				// 6) Auto-fill: Fill on a liquid station brings the needed containers from inventory and bank.
-				ManufacturingAutoFill.Patch(harmony);
+				try { ManufacturingAutoFill.Patch(harmony); } catch (System.Exception ex) { Logger.LogError("Patch skipped (auto fill): " + ex.Message); }
 			}
 			catch (System.Exception e)
 			{
 				Logger.LogError("Failed to install BankInventory harmony patches: " + e);
 			}
 		}
+
+		internal void BankLog(string message) { Logger.LogInfo("[BankInventory] " + message); }
 
 		private void OnDestroy()
 		{

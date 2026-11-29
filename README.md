@@ -34,6 +34,7 @@ A BepInEx 6 mod for [Obenseuer](https://store.steampowered.com/app/1554640/Obens
 - **Ctrl + click on Fill**: at a barrel or fermenter, holding Ctrl while you click Fill fills as many containers as it can in one go (from the station, your inventory and the bank). A plain click fills one. Setting `CtrlClickFillsAll`.
 - **Tenement upgrades from the bank**: upgrades and renovations count the materials in the bank and take from it only what the tenement storages and your inventory are missing (`[Tenement] UseBankForUpgrades`).
 - **Save support**: the bank is a global savable object (`Storage.global = true`), serialized into `Globals.tnmt` by the game's save system. It survives scene changes and save/load cycles.
+- **Backup copy**: after every save the mod also writes `bankinventory.json` into the save folder (the bank in the game's own format). After a load, if the game's copy of the bank is missing, empty or has fewer slots, the bank is restored from it.
 - Everything is configurable in the BepInEx config file.
 
 ## Requirements

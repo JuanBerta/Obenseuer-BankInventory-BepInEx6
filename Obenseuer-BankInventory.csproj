@@ -89,6 +89,7 @@
       <Private>False</Private>
     </Reference>
     <Compile Include="Plugin\BankStorage.cs" />
+    <Compile Include="Plugin\BankBackup.cs" />
     <Compile Include="Plugin\CraftFromBank.cs" />
     <Compile Include="Plugin\BankSearch.cs" />
     <Compile Include="Plugin\TooltipGuard.cs" />
