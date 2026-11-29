@@ -1,6 +1,10 @@
 Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.9.3
+--------------------
+- Fix: loading an older save kept the bank from your newer play session, so items you had already put in the bank stayed in it while the world went back in time (items could be collected again). After every load the bank is now set from the copy stored in the save you loaded, so it always matches that save. This works for saves made with 1.9.2 or newer (older saves have no copy yet).
+
 v1.9.2
 --------------------
 - Fix: the bank could come back empty after a full game restart, destroying what was in it. The mod now keeps a second copy of the bank inside each save folder (bankinventory.json), written right after every save, and restores from it after a load when the game's own copy is missing, empty or has fewer slots. The log says what happened (look for [BankInventory] lines).

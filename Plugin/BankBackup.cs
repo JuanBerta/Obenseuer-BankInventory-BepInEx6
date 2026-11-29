@@ -95,12 +95,9 @@ namespace BankInventoryMod
 				if (head.Length < 3 || head[0] != Magic) return;
 				int bakSlots = int.Parse(head[1]), bakItems = int.Parse(head[2]);
 
-				// Only step in when the game's copy is clearly worse: fewer slots, or empty while the backup holds items.
-				if (curSlots >= bakSlots && !(curItems == 0 && bakItems > 0))
-				{
-					Log("Bank after load: " + curSlots + " slots, " + curItems + " stacks; backup (" + bakSlots + " / " + bakItems + ") not needed.");
-					return;
-				}
+				// The copy in the save folder was written right after this very save, so it is the truth for this save.
+				// Always use it: if the game did not bring the bank back (restart), or kept the bank that was in memory
+				// from a newer play session (loading an older save), the bank now matches the save you loaded.
 				Exception ex;
 				StorageSlot[] slots = SaveController.Deserialize("bank", typeof(StorageSlot[]), text.Substring(nl + 1), out ex) as StorageSlot[];
 				if (slots == null || slots.Length == 0) { Log("Bank backup could not be read: " + (ex != null ? ex.Message : "empty")); return; }
@@ -109,7 +106,7 @@ namespace BankInventoryMod
 				bank.storageSlots = slots;
 				bank.CurrentPage = 0;
 				bank.RebuildSlots();
-				Log("Bank restored from the backup in the save folder: " + slots.Length + " slots, " + CountItems(slots) + " stacks (the game's own copy had " + curSlots + " slots, " + curItems + " stacks).");
+				Log("Bank set from the backup in the save folder: " + slots.Length + " slots, " + CountItems(slots) + " stacks (before: " + curSlots + " slots, " + curItems + " stacks).");
 			}
 			catch (Exception e) { Log("Bank backup could not be restored: " + e.Message); }
 		}

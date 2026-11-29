@@ -2,9 +2,15 @@
 A bank you can open anywhere with infinite, multi-page, searchable storage. Take crafting ingredients for as many crafts as you want straight from the bank and send leftovers back, and pay tenement upgrades with bank materials.
 
 === FILE DESCRIPTIONS ===
-Obenseuer-BankInventory-BepInEx6-v1.9.1.rar : Bank Inventory 1.9.1 for BepInEx 6. Extract into the Obenseuer folder (replaces the old DLL).
+Obenseuer-BankInventory-BepInEx6-v1.9.3.rar : Bank Inventory 1.9.3 for BepInEx 6. Extract into the Obenseuer folder (replaces the old DLL).
 
 === CHANGELOG (Nexus "Changelogs" tab) ===
+1.9.3
+- Fix: loading an older save kept the bank from your newer play session, so items you had already put in the bank stayed in it while the world went back in time. After every load the bank is now set from the copy stored in the save you loaded, so it always matches that save. Works for saves made with 1.9.2 or newer.
+
+1.9.2
+- Fixed: the bank could come back empty after a full game restart, destroying what was in it. The mod now keeps a second copy of the bank in each save folder (bankinventory.json), written right after every save, and restores from it after a load when the game's own copy is missing, empty or has fewer slots. The log (BepInEx\LogOutput.log) says what happened: look for [BankInventory] lines.
+- Each internal patch is now installed on its own, so one that does not fit an older game build no longer stops the others (such as the one that loads the bank on a cold start). A skipped patch is written to the log.
 1.9.1
 - Fixed: the game froze for up to a second whenever you moved an item in or out of a crafting station or pressed craft. The recipe list colours were recalculated for every recipe at once each time the list was rebuilt. They now keep their last colour and refresh a few recipes per frame, so the list may take a moment to turn green or red after a change, but the game no longer stops.
 1.9.0
