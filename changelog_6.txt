@@ -1,6 +1,10 @@
 Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.9.4
+--------------------
+- New setting Crafting > FillContainerBy (HighestMultiplier or LargestSize). Fill at a barrel or fermenter used to put in the container with the highest price multiplier first, even a small one. Set it to LargestSize to use the container that holds the most liquid, so one fill needs the fewest containers. The default (HighestMultiplier) behaves as before.
+
 v1.9.3
 --------------------
 - Fix: loading an older save kept the bank from your newer play session, so items you had already put in the bank stayed in it while the world went back in time (items could be collected again). After every load the bank is now set from the copy stored in the save you loaded, so it always matches that save. This works for saves made with 1.9.2 or newer (older saves have no copy yet).

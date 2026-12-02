@@ -20,6 +20,7 @@ namespace BankInventoryMod
 		internal static ConfigEntry<bool> Enabled;
 		internal static ConfigEntry<bool> AutoFill;
 		internal static ConfigEntry<bool> UseStolen;
+		internal static ConfigEntry<string> FillContainerBy;
 		internal static ConfigEntry<bool> ColourRecipes;
 		private static ManualLogSource log;
 		internal static ManualLogSource DiagLog { get { return log; } }
@@ -33,6 +34,9 @@ namespace BankInventoryMod
 				"Ctrl + click on Fill at a barrel or fermenter keeps filling containers from the station, your inventory and the bank until the liquid or the containers run out.");
 			AutoFill = cfg.Bind("Crafting", "AutoFillOnRecipe", false,
 				"Move the missing ingredients automatically whenever you pick a recipe (or change the amount) at a crafting station.");
+			FillContainerBy = cfg.Bind("Crafting", "FillContainerBy", "HighestMultiplier",
+				new ConfigDescription("Which container Fill puts in first at a barrel or fermenter. HighestMultiplier: the container whose price multiplier for the liquid is highest (wine and glass bottles), even when it is small. LargestSize: the container that holds the most liquid, so one fill uses the fewest containers.",
+					new AcceptableValueList<string>("HighestMultiplier", "LargestSize")));
 			UseStolen = cfg.Bind("Crafting", "UseStolenItems", false,
 				"Also use items in the bank that are owned by someone else (stolen).");
 			ColourRecipes = cfg.Bind("Crafting", "ColourRecipes", true,
@@ -231,6 +235,7 @@ namespace BankInventoryMod
 			foreach (ItemStack st in station.InputSlots)
 				if (IsUsableFillContainer(st, liquid)) return;   // the station already has one
 			missingBefore = 1;
+			// FillContainerBy = LargestSize puts the biggest container first instead.
 			// The container with the highest value multiplier (liquidValueFactor: wine and glass bottles multiply the
 			// liquid's price) goes in first. Same multiplier: the one that gives the most valuable result, then the larger.
 			float available = 0f;
@@ -243,8 +248,15 @@ namespace BankInventoryMod
 				float size = ItemLiquidData.GetContainerSizeFromItem(sc.itemStack.Meta, liquid);
 				float score = FillValue(sc.itemStack, liquid, size, available);
 				float factor = FactorOf(sc.itemStack);
-				bool better = best == null || factor > bestFactor + 0.001f
-					|| (factor >= bestFactor - 0.001f && (score > bestScore + 0.001f || (score >= bestScore - 0.001f && size > bestSize)));
+				bool bySize = FillContainerBy != null && FillContainerBy.Value == "LargestSize";
+				bool better;
+				if (best == null) better = true;
+				else if (bySize)   // the biggest container first; same size: the higher multiplier, then the more valuable result
+					better = size > bestSize + 0.001f
+						|| (size >= bestSize - 0.001f && (factor > bestFactor + 0.001f || (factor >= bestFactor - 0.001f && score > bestScore + 0.001f)));
+				else
+					better = factor > bestFactor + 0.001f
+						|| (factor >= bestFactor - 0.001f && (score > bestScore + 0.001f || (score >= bestScore - 0.001f && size > bestSize)));
 				if (better)
 				{
 					best = sc; bestScore = score; bestSize = size; bestFactor = factor;
