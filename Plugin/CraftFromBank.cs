@@ -725,6 +725,7 @@ namespace BankInventoryMod
 			try { CraftFromBank.Hooks.PumpTints(); } catch (Exception) { }
 			if (Time.unscaledTime < nextCheck) return;
 			nextCheck = Time.unscaledTime + 0.3f;
+			try { var mp = CraftFromBank.Station as manufacturingProcess; fillShown = mp != null && mp.SelectedFillRecipe != null; } catch (Exception) { fillShown = false; }
 			// The plans (and the "Max" binary search) scan the whole bank: only redo them when the recipe, the amount or
 			// the stock changed, and every few seconds anyway.
 			int sig = 0;
@@ -746,6 +747,7 @@ namespace BankInventoryMod
 			Recalc();
 		}
 
+		private bool fillShown;   // a barrel or fermenter with a Fill recipe is open: show the container choice
 		private int lastSig;
 		private float nextForced;
 
@@ -842,8 +844,27 @@ namespace BankInventoryMod
 
 		private float Width(string text, GUIStyle s) { return s.CalcSize(new GUIContent(text)).x + 6f; }
 
+		// A button that switches which container Fill puts in first (the FillContainerBy setting), so it can be changed without leaving the game.
+		private void DrawFillToggle(float y)
+		{
+			bool bySize = CraftFromBank.FillContainerBy.Value == "LargestSize";
+			string text = "Fill uses: " + (bySize ? "largest container" : "highest multiplier container") + " (click to change)";
+			float w = Width(text, style);
+			float x = Mathf.Max(8f, (Screen.width - w) / 2f);
+			if (Btn(ref x, y, text, true))
+			{
+				CraftFromBank.FillContainerBy.Value = bySize ? "HighestMultiplier" : "LargestSize";
+				CraftFromBank.Notify(bySize ? "Fill now puts in the container with the highest price multiplier first." : "Fill now puts in the largest container first.");
+			}
+		}
+
 		private void OnGUI()
 		{
+			if (fillShown && Cursor.visible && CraftFromBank.FillContainerBy != null)
+			{
+				Styles();
+				DrawFillToggle(kind != 0 && takeLabel != null ? 56f : 12f);
+			}
 			if (kind == 0 || takeLabel == null || !Cursor.visible) { StopEditing(); return; }
 			Styles();
 			int n = CraftFromBank.Amount;
