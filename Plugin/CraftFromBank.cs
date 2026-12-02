@@ -845,13 +845,13 @@ namespace BankInventoryMod
 		private float Width(string text, GUIStyle s) { return s.CalcSize(new GUIContent(text)).x + 6f; }
 
 		// A button that switches which container Fill puts in first (the FillContainerBy setting), so it can be changed without leaving the game.
-		private void DrawFillToggle(float y)
+		private string FillText() { return "Fill: " + (CraftFromBank.FillContainerBy.Value == "LargestSize" ? "largest container" : "highest multiplier"); }
+
+		// Drawn in the top row (after the ingredient buttons), or alone when only a Fill recipe is open.
+		private void DrawFillToggle(ref float x, float y)
 		{
 			bool bySize = CraftFromBank.FillContainerBy.Value == "LargestSize";
-			string text = "Fill uses: " + (bySize ? "largest container" : "highest multiplier container") + " (click to change)";
-			float w = Width(text, style);
-			float x = Mathf.Max(8f, (Screen.width - w) / 2f);
-			if (Btn(ref x, y, text, true))
+			if (Btn(ref x, y, FillText(), true))
 			{
 				CraftFromBank.FillContainerBy.Value = bySize ? "HighestMultiplier" : "LargestSize";
 				CraftFromBank.Notify(bySize ? "Fill now puts in the container with the highest price multiplier first." : "Fill now puts in the largest container first.");
@@ -860,10 +860,13 @@ namespace BankInventoryMod
 
 		private void OnGUI()
 		{
-			if (fillShown && Cursor.visible && CraftFromBank.FillContainerBy != null)
+			bool showFill = fillShown && Cursor.visible && CraftFromBank.FillContainerBy != null;
+			bool rowShown = !(kind == 0 || takeLabel == null || !Cursor.visible);
+			if (showFill && !rowShown)
 			{
 				Styles();
-				DrawFillToggle(kind != 0 && takeLabel != null ? 56f : 12f);
+				float fx = Mathf.Max(8f, (Screen.width - Width(FillText(), style)) / 2f);
+				DrawFillToggle(ref fx, 12f);
 			}
 			if (kind == 0 || takeLabel == null || !Cursor.visible) { StopEditing(); return; }
 			Styles();
@@ -871,7 +874,8 @@ namespace BankInventoryMod
 			string amountText = "x" + n;
 			string maxText = "Max " + max;
 			float total = Width("-", style) + Width("x999", box) + Width("+", style) + Width(maxText, style)
-			            + Width(takeLabel, takeUsable ? style : hint) + 10f + Width(returnLabel, returnUsable ? style : hint);
+			            + Width(takeLabel, takeUsable ? style : hint) + 10f + Width(returnLabel, returnUsable ? style : hint)
+			            + (showFill ? 10f + Width(FillText(), style) : 0f);
 			float x = Mathf.Max(8f, (Screen.width - total) / 2f), y = 12f;
 			int step = Event.current.shift ? 10 : 1;
 			bool changed = false;
@@ -885,6 +889,7 @@ namespace BankInventoryMod
 			bool take = Btn(ref x, y, takeLabel, takeUsable);
 			x += 10f;
 			bool back = Btn(ref x, y, returnLabel, returnUsable);
+			if (showFill) { x += 10f; DrawFillToggle(ref x, y); }
 			if (take || back)
 			{
 				try
