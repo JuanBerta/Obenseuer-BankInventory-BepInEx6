@@ -161,10 +161,19 @@ namespace BankInventoryMod
 		public void RebuildSlots()
 		{
 			ReleaseOldSlotUis();
+			// Keep the slot UI objects of the old controllers (parked in the holder). Dropping the
+			// controllers without them left 13,500 orphaned UI objects behind on every rebuild,
+			// which piled up to 100k+ transforms and made the game stutter after an hour or two.
+			SlotController[] old = Slots;
 			Slots = new SlotController[storageSlots.Length];
 			for (int i = 0; i < Slots.Length; i++)
 			{
 				SlotController sc = new SlotController();
+				if (old != null && i < old.Length && old[i] != null)
+				{
+					sc.slot = old[i].slot;
+					old[i].slot = null;
+				}
 				sc.Siblings = Slots;
 				sc.itemStack = storageSlots[i];
 				if (sc.itemStack != null)

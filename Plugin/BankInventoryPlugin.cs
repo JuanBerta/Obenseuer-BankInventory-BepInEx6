@@ -10,7 +10,7 @@ using OS.Items;
 
 namespace BankInventoryMod
 {
-	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.9.4")]
+	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.9.5")]
 	public class BankInventoryPlugin : BaseUnityPlugin
 	{
 		private BankStorage bank;
@@ -407,6 +407,36 @@ namespace BankInventoryMod
 				sc.ResetAllowedCategories();
 				sc.ResetForbiddenCategories();
 			}
+			SweepHolder();
+		}
+
+		/// <summary>Destroy parked slot UIs that no slot controller owns any more (safety net
+		/// against the pile-up that made the game stutter after long sessions).</summary>
+		private void SweepHolder()
+		{
+			if (slotHolder == null || bank == null || bank.Slots == null)
+				return;
+			if (slotHolder.childCount <= bank.Slots.Length)
+				return;
+			var keep = new System.Collections.Generic.HashSet<Transform>();
+			for (int i = 0; i < bank.Slots.Length; i++)
+			{
+				SlotController sc = bank.Slots[i];
+				if (sc != null && sc.slot != null)
+					keep.Add(sc.slot.transform);
+			}
+			int destroyed = 0;
+			for (int i = slotHolder.childCount - 1; i >= 0; i--)
+			{
+				Transform c = slotHolder.GetChild(i);
+				if (!keep.Contains(c))
+				{
+					Object.Destroy(c.gameObject);
+					destroyed++;
+				}
+			}
+			if (destroyed > 0)
+				Logger.LogInfo("Bank: removed " + destroyed + " orphaned slot UI objects");
 		}
 
 		/// <summary>Refresh the panel header with the current page info.</summary>

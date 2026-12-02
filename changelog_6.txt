@@ -1,6 +1,10 @@
 Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.9.5
+--------------------
+- Fixed the game getting slower and stuttering after one or two hours of play. Every time the bank's slots were rebuilt (loading a scene or save) the mod left 13,500 unused slot objects behind, and they piled up past 100,000. The slot objects are now reused, and any leftovers are cleaned up when the bank closes.
+
 v1.9.4
 --------------------
 - New setting Crafting > FillContainerBy (HighestMultiplier or LargestSize). Fill at a barrel or fermenter used to put in the container with the highest price multiplier first, even a small one. Set it to LargestSize to use the container that holds the most liquid, so one fill needs the fewest containers. The default (HighestMultiplier) behaves as before. You can also switch it in the game: with a barrel or fermenter open, a button in the top row, next to the ingredient buttons, shows the current choice and changes it when clicked.
