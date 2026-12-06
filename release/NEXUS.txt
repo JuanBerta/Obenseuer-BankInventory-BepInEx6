@@ -2,9 +2,11 @@
 A bank you can open anywhere with infinite, multi-page, searchable storage. Take crafting ingredients for as many crafts as you want straight from the bank and send leftovers back, and pay tenement upgrades with bank materials.
 
 === FILE DESCRIPTIONS ===
-Obenseuer-BankInventory-BepInEx6-v1.9.5.rar : Bank Inventory 1.9.5 for BepInEx 6. Extract into the Obenseuer folder (replaces the old DLL).
+Obenseuer-BankInventory-BepInEx6-v1.9.6.rar : Bank Inventory 1.9.6 for BepInEx 6. Extract into the Obenseuer folder (replaces the old DLL).
 
 === CHANGELOG (Nexus "Changelogs" tab) ===
+1.9.6
+- Fixed: the Take ingredients button now also moves the Liquid Container that drink recipes need (PlÃ¶rÃ¶, coffee and similar). The game keeps that container apart from the ingredients, so it was never moved before. Empty containers count; ones holding another liquid are skipped, as the game does.
 1.9.5
 - Fixed the game getting slower and stuttering after one or two hours of play. Every time the bank's slots were rebuilt (loading a scene or save) the mod left 13,500 unused slot objects behind, and they piled up past 100,000. The slot objects are now reused, and any leftovers are cleaned up when the bank closes.
 1.9.4

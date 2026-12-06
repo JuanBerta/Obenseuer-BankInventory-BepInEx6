@@ -221,7 +221,53 @@ namespace BankInventoryMod
 				}
 				if (r.requiredAmount > 0.0001f) stillMissing++;
 			}
+			PlanVariant(station, recipe, mult, includeInventory, used, moves, ref stillMissing, ref missingBefore);
 			return moves;
+		}
+
+		// A recipe's variant item (the "Liquid Container" of Plörö, coffee and similar) is not an ingredient: the game keeps it in
+		// recipe.variantItemCategory and checks it with ItemVariantManager.StoragePanelsHasVariant. Ask the same question here.
+		private static bool HasVariant(Recipe recipe, ItemStack[] slots, int n, Item liquid)
+		{
+			return ItemVariantManager.instance.StoragePanelsHasVariant(recipe.variantItemCategory, slots, n, liquid, null, recipe.NoOutputs());
+		}
+
+		private static void PlanVariant(CraftingBase station, Recipe recipe, int mult, bool includeInventory, Dictionary<SlotController, int> used, List<Move> moves, ref int stillMissing, ref int missingBefore)
+		{
+			try
+			{
+				if (recipe.variantItemCategory == VariantCategory.None || ItemVariantManager.instance == null) return;
+				Item liquid;
+				CraftingBaseHelperFunctions.StorageHasRequiredItems(recipe, new ItemStack[0], out liquid);
+				int need = recipe.variantItemAmount * mult;
+				if (need <= 0) need = 1;
+				ItemStack[] have = station.InputSlots;
+				int present = 0;
+				if (HasVariant(recipe, have, 1, liquid))
+				{
+					int lo = 1, hi = need;
+					if (HasVariant(recipe, have, hi, liquid)) lo = hi;
+					else while (hi - lo > 1) { int mid = (lo + hi) / 2; if (HasVariant(recipe, have, mid, liquid)) lo = mid; else hi = mid; }
+					present = lo;
+				}
+				if (present >= need) return;
+				missingBefore++;
+				int left = need - present;
+				foreach (SlotController sc in (includeInventory ? InventoryAndBank() : BankSlots()))
+				{
+					if (left <= 0) break;
+					int taken; used.TryGetValue(sc, out taken);
+					int avail = sc.itemStack.itemAmount - taken;
+					if (avail <= 0) continue;
+					if (!HasVariant(recipe, new[] { sc.itemStack }, 1, liquid)) continue;
+					int k = Mathf.Min(avail, left);
+					moves.Add(new Move { From = sc, Amount = k });
+					used[sc] = taken + k;
+					left -= k;
+				}
+				if (left > 0) stillMissing++;
+			}
+			catch (Exception) { }
 		}
 
 		// A container the game accepts for filling: a Liquid Container holding this liquid (or empty), not full, with a size.
