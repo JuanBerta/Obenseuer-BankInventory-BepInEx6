@@ -35,7 +35,7 @@ namespace BankInventoryMod
 			AutoFill = cfg.Bind("Crafting", "AutoFillOnRecipe", false,
 				"Move the missing ingredients automatically whenever you pick a recipe (or change the amount) at a crafting station.");
 			FillContainerBy = cfg.Bind("Crafting", "FillContainerBy", "HighestMultiplier",
-				new ConfigDescription("Which container Fill puts in first at a barrel or fermenter. HighestMultiplier: the container whose price multiplier for the liquid is highest (wine and glass bottles), even when it is small. LargestSize: the container that holds the most liquid, so one fill uses the fewest containers.",
+				new ConfigDescription("Which container goes in first for Fill at a barrel or fermenter and for any recipe whose output goes into a Liquid Container (Purify water, Saline...). HighestMultiplier: the container whose price multiplier for the liquid is highest (wine and glass bottles), even when it is small. LargestSize: the container that holds the most liquid, so one fill uses the fewest containers.",
 					new AcceptableValueList<string>("HighestMultiplier", "LargestSize")));
 			UseStolen = cfg.Bind("Crafting", "UseStolenItems", false,
 				"Also use items in the bank that are owned by someone else (stolen).");
@@ -253,7 +253,9 @@ namespace BankInventoryMod
 				if (present >= need) return;
 				missingBefore++;
 				int left = need - present;
-				foreach (SlotController sc in (includeInventory ? InventoryAndBank() : BankSlots()))
+				IEnumerable<SlotController> pool = includeInventory ? InventoryAndBank() : BankSlots();
+				if (recipe.variantItemCategory == VariantCategory.LiquidContainer) pool = RankContainers(recipe, pool);
+				foreach (SlotController sc in pool)
 				{
 					if (left <= 0) break;
 					int taken; used.TryGetValue(sc, out taken);
@@ -310,6 +312,47 @@ namespace BankInventoryMod
 			}
 			if (best != null) moves.Add(new Move { From = best, Amount = 1 });
 			else stillMissing = 1;
+		}
+
+		// Any recipe whose output goes into a Liquid Container (Purify water, Saline, distilling...): order the
+		// candidate containers by the FillContainerBy setting, the same as Fill at a barrel or fermenter.
+		private static IEnumerable<SlotController> RankContainers(Recipe recipe, IEnumerable<SlotController> pool)
+		{
+			Item liquid = null; float available = 0f;
+			try
+			{
+				if (recipe.Output != null)
+					foreach (KeyValuePair<Item, float> o in recipe.Output)
+						if (o.Key != null && o.Key.Categories != null && o.Key.Categories.Contains("Liquid")) { liquid = o.Key; available = o.Value; break; }
+			}
+			catch (Exception) { }
+			var list = new List<SlotController>(pool);
+			if (liquid == null) return list;
+			bool bySize = FillContainerBy != null && FillContainerBy.Value == "LargestSize";
+			var key = new Dictionary<SlotController, float[]>();
+			foreach (SlotController sc in list)
+			{
+				float size = 0f, factor = 0f, score = 0f;
+				try
+				{
+					if (sc != null && sc.itemStack != null && sc.itemStack.itemReference != null && sc.itemStack.itemReference.Item != null)
+					{
+						size = ItemLiquidData.GetContainerSizeFromItem(sc.itemStack.Meta, liquid);
+						if (float.IsNaN(size) || float.IsInfinity(size)) size = 0f;
+						factor = FactorOf(sc.itemStack);
+						score = FillValue(sc.itemStack, liquid, size, available);
+					}
+				}
+				catch (Exception) { }
+				key[sc] = bySize ? new[] { size, factor, score } : new[] { factor, score, size };
+			}
+			list.Sort((a, b) =>
+			{
+				float[] x = key[a], y = key[b];
+				for (int i = 0; i < 3; i++) { if (Mathf.Abs(x[i] - y[i]) > 0.001f) return y[i].CompareTo(x[i]); }
+				return 0;
+			});
+			return list;
 		}
 
 		// What the filled container would sell for: its own value plus the liquid it takes times the liquid's
@@ -771,7 +814,7 @@ namespace BankInventoryMod
 			try { CraftFromBank.Hooks.PumpTints(); } catch (Exception) { }
 			if (Time.unscaledTime < nextCheck) return;
 			nextCheck = Time.unscaledTime + 0.3f;
-			try { var mp = CraftFromBank.Station as manufacturingProcess; fillShown = mp != null && mp.SelectedFillRecipe != null; } catch (Exception) { fillShown = false; }
+			try { var mp = CraftFromBank.Station as manufacturingProcess; Recipe sr = CraftFromBank.ShownRecipe; fillShown = (mp != null && mp.SelectedFillRecipe != null) || (sr != null && sr.variantItemCategory == VariantCategory.LiquidContainer); } catch (Exception) { fillShown = false; }
 			// The plans (and the "Max" binary search) scan the whole bank: only redo them when the recipe, the amount or
 			// the stock changed, and every few seconds anyway.
 			int sig = 0;
@@ -793,7 +836,7 @@ namespace BankInventoryMod
 			Recalc();
 		}
 
-		private bool fillShown;   // a barrel or fermenter with a Fill recipe is open: show the container choice
+		private bool fillShown;   // a Fill recipe or any recipe that outputs into a Liquid Container: show the container choice
 		private int lastSig;
 		private float nextForced;
 

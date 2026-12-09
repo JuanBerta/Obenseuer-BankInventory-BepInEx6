@@ -1,6 +1,10 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.9.7
+--------------------
+- The container choice (highest multiplier or largest size) now works for every recipe whose output goes into a Liquid Container, not only Fill at a barrel or fermenter: Purify water and Saline at the Chemical lab, distilling and the like. The Fill button shows at those stations too.
+
 v1.9.6
 --------------------
 - Fixed: the Take ingredients button now also moves the Liquid Container that drink recipes need (PlÃ¶rÃ¶, coffee and similar). The game keeps that container apart from the ingredients, so it was never moved before. Empty containers count; ones holding another liquid are skipped, as the game does.
