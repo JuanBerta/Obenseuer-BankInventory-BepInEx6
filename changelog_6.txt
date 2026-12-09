@@ -1,6 +1,10 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.9.9
+--------------------
+- Station sorting now keeps the outputs in the station by default: ingredients and usable containers first, finished outputs (full bottles...) after them, same items together. New setting Crafting > SortOutputsTo: Station (default) or Bank (the 1.9.8 behaviour).
+
 v1.9.8
 --------------------
 - Sort the station on each craft (Crafting > SortStationOnCraft, on): when a craft starts, stacks the recipe can't use (finished outputs such as full bottles) go to the bank, and the missing ingredients and containers are topped up from your inventory and the bank. Repeated crafting no longer stops on full slots or the wrong container.

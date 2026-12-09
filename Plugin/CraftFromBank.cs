@@ -22,6 +22,7 @@ namespace BankInventoryMod
 		internal static ConfigEntry<bool> UseStolen;
 		internal static ConfigEntry<string> FillContainerBy;
 		internal static ConfigEntry<bool> SortOnCraft, AutoPower;
+		internal static ConfigEntry<string> SortOutputsTo;
 		internal static ConfigEntry<bool> ColourRecipes;
 		private static ManualLogSource log;
 		internal static ManualLogSource DiagLog { get { return log; } }
@@ -43,7 +44,10 @@ namespace BankInventoryMod
 			ColourRecipes = cfg.Bind("Crafting", "ColourRecipes", true,
 				"In a crafting station's recipe list, colour the name green when your inventory plus the bank (plus what is already in the station) has everything for one craft, and red when something is missing.");
 			SortOnCraft = cfg.Bind("Crafting", "SortStationOnCraft", true,
-				"Each time a craft starts at a station, move what this recipe can't use out of the station (finished outputs such as full bottles go to the bank), then top up the ingredients from your inventory and the bank. Keeps repeated crafting going instead of stopping on full slots or the wrong container.");
+				"Each time a craft starts at a station, sort the station: ingredients and usable containers first, finished outputs (full bottles...) after them, or to the bank with SortOutputsTo = Bank;, then top up the ingredients from your inventory and the bank. Keeps repeated crafting going instead of stopping on full slots or the wrong container.");
+			SortOutputsTo = cfg.Bind("Crafting", "SortOutputsTo", "Station",
+				new ConfigDescription("Where SortStationOnCraft puts what the recipe can't use (finished outputs). Station: they stay in the station, grouped after the ingredients. Bank: they go to the bank.",
+					new AcceptableValueList<string>("Station", "Bank")));
 			AutoPower = cfg.Bind("Crafting", "AutoPowerStations", true,
 				"Turn a station on when a craft starts there, and off again when its last craft finishes (only stations this turned on).");
 			try { new Harmony("com.juanberta.obenseuer.bankinventory.assist").PatchAll(typeof(CraftFromBank.Assist)); }
@@ -698,17 +702,43 @@ namespace BankInventoryMod
 				try { CraftingBaseHelperFunctions.StorageHasRequiredItems(recipe, new ItemStack[0], out liquid); } catch (Exception) { }
 				bool variant = recipe.variantItemCategory != VariantCategory.None && ItemVariantManager.instance != null;
 				int moved = 0;
-				foreach (SlotController sc in new List<SlotController>(Movable(m.InputOutputStorage.Slots)))
+				var slots = new List<SlotController>(Movable(m.InputOutputStorage.Slots));
+				if (SortOutputsTo != null && SortOutputsTo.Value == "Bank")
 				{
-					ItemStack st = sc.itemStack;
-					if (Useful(recipe, reqs, st, variant, liquid)) continue;
-					int k = ToBank(st.itemReference.Item, st.itemAmount, st.ownerId, st.Meta);
-					if (k > 0) { Shrink(sc, k); moved++; }
+					foreach (SlotController sc in slots)
+					{
+						ItemStack st = sc.itemStack;
+						if (Useful(recipe, reqs, st, variant, liquid)) continue;
+						int k = ToBank(st.itemReference.Item, st.itemAmount, st.ownerId, st.Meta);
+						if (k > 0) { Shrink(sc, k); moved++; }
+					}
 				}
+				else moved = SortInPlace(m.InputOutputStorage, slots, recipe, reqs, variant, liquid);
 				if (moved > 0) Refresh(m.InputOutputStorage);
 				int still, before;
 				if (PlanStation(m, recipe, 1, out still, out before, true).Count > 0) FillStation(m, recipe, 1, true);
 				else if (moved > 0) { try { m.CheckItems(true); } catch (Exception) { } }
+			}
+
+			// Ingredients and usable containers first, then the outputs, each group with the same items together.
+			// Takes every stack out and adds it back in that order (the game merges equal stacks as it adds).
+			private static int SortInPlace(Storage storage, List<SlotController> slots, Recipe recipe, Recipe.RecipeRequirementData[] reqs, bool variant, Item liquid)
+			{
+				var keep = new List<KeyValuePair<ItemStack, bool>>();
+				foreach (SlotController sc in slots) keep.Add(new KeyValuePair<ItemStack, bool>(sc.itemStack, Useful(recipe, reqs, sc.itemStack, variant, liquid)));
+				bool anyOut = false; foreach (var kv in keep) if (!kv.Value) { anyOut = true; break; }
+				if (!anyOut) return 0;
+				var order = keep.OrderBy(kv => kv.Value ? 0 : 1).ThenBy(kv => kv.Key.itemReference.Item.Title).ToList();
+				var saved = order.Select(kv => new { Item = kv.Key.itemReference.Item, Amount = kv.Key.itemAmount, Owner = kv.Key.ownerId, Meta = Item.CloneMeta(kv.Key.Meta, true) }).ToList();
+				foreach (SlotController sc in slots) sc.RemoveItem();
+				int lost = 0;
+				foreach (var x in saved)
+				{
+					int rem = storage.AddItemAndReturnRemaining(x.Item, x.Amount, x.Owner, x.Meta);
+					if (rem > 0) { int k = ToBank(x.Item, rem, x.Owner, x.Meta); lost += rem - k; }
+				}
+				if (lost > 0 && log != null) log.LogWarning("Station sort: " + lost + " item(s) did not fit back.");
+				return saved.Count;
 			}
 
 			private static bool Useful(Recipe recipe, Recipe.RecipeRequirementData[] reqs, ItemStack st, bool variant, Item liquid)
