@@ -1,6 +1,11 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.9.8
+--------------------
+- Sort the station on each craft (Crafting > SortStationOnCraft, on): when a craft starts, stacks the recipe can't use (finished outputs such as full bottles) go to the bank, and the missing ingredients and containers are topped up from your inventory and the bank. Repeated crafting no longer stops on full slots or the wrong container.
+- Auto power (Crafting > AutoPowerStations, on): a station is turned on when a craft starts and off when its last craft finishes. Only stations it turned on are turned off.
+
 v1.9.7
 --------------------
 - The container choice (highest multiplier or largest size) now works for every recipe whose output goes into a Liquid Container, not only Fill at a barrel or fermenter: Purify water and Saline at the Chemical lab, distilling and the like. The Fill button shows at those stations too.

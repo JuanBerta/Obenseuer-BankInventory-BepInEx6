@@ -21,6 +21,7 @@ namespace BankInventoryMod
 		internal static ConfigEntry<bool> AutoFill;
 		internal static ConfigEntry<bool> UseStolen;
 		internal static ConfigEntry<string> FillContainerBy;
+		internal static ConfigEntry<bool> SortOnCraft, AutoPower;
 		internal static ConfigEntry<bool> ColourRecipes;
 		private static ManualLogSource log;
 		internal static ManualLogSource DiagLog { get { return log; } }
@@ -41,6 +42,12 @@ namespace BankInventoryMod
 				"Also use items in the bank that are owned by someone else (stolen).");
 			ColourRecipes = cfg.Bind("Crafting", "ColourRecipes", true,
 				"In a crafting station's recipe list, colour the name green when your inventory plus the bank (plus what is already in the station) has everything for one craft, and red when something is missing.");
+			SortOnCraft = cfg.Bind("Crafting", "SortStationOnCraft", true,
+				"Each time a craft starts at a station, move what this recipe can't use out of the station (finished outputs such as full bottles go to the bank), then top up the ingredients from your inventory and the bank. Keeps repeated crafting going instead of stopping on full slots or the wrong container.");
+			AutoPower = cfg.Bind("Crafting", "AutoPowerStations", true,
+				"Turn a station on when a craft starts there, and off again when its last craft finishes (only stations this turned on).");
+			try { new Harmony("com.juanberta.obenseuer.bankinventory.assist").PatchAll(typeof(CraftFromBank.Assist)); }
+			catch (Exception e) { logger.LogWarning("Station assist patches: " + e.Message); }
 			try { new Harmony("com.juanberta.obenseuer.bankinventory.craft").PatchAll(typeof(CraftFromBank.Hooks)); }
 			catch (Exception e) { logger.LogWarning("Craft from bank patches: " + e.Message); }
 			host.AddComponent<CraftFromBankUI>();
@@ -633,6 +640,92 @@ namespace BankInventoryMod
 			int still, before;
 			if (PlanStation(st, ShownRecipe, Amount, out still, out before).Count == 0) return;
 			Notify(FillStation(st, ShownRecipe, Amount));
+		}
+
+		// ---- Station assist: sort the station before each craft, power it on and off with its crafts ----
+
+		internal static class Assist
+		{
+			private static readonly HashSet<CraftingBase> poweredByUs = new HashSet<CraftingBase>();
+			private static bool busy;
+
+			[HarmonyPatch(typeof(manufacturing), "Craft")]
+			[HarmonyPrefix]
+			private static void CraftPrefix(manufacturing __instance)
+			{
+				if (busy || __instance == null) return;
+				busy = true;
+				try
+				{
+					if (AutoPower != null && AutoPower.Value) PowerUp(__instance);
+					if (SortOnCraft != null && SortOnCraft.Value) Sort(__instance);
+				}
+				catch (Exception e) { if (log != null) log.LogWarning("Station assist: " + e.Message); }
+				finally { busy = false; }
+			}
+
+			[HarmonyPatch(typeof(manufacturing), "OnCraftDone")]
+			[HarmonyPostfix]
+			private static void DonePostfix(manufacturing __instance)
+			{
+				try
+				{
+					if (__instance == null || !poweredByUs.Contains(__instance)) return;
+					var list = Traverse.Create(__instance).Field("craftsInProgresses").GetValue<System.Collections.IList>();
+					if (list != null && list.Count > 0) return;
+					if (__instance.Autocraft) return;
+					poweredByUs.Remove(__instance);
+					if (__instance.On) __instance.Toggle(false);
+				}
+				catch (Exception e) { if (log != null) log.LogWarning("Station auto power off: " + e.Message); }
+			}
+
+			private static void PowerUp(manufacturing m)
+			{
+				if (m.AlwaysOn || m.On) return;
+				m.Toggle(true);
+				if (m.On) poweredByUs.Add(m);
+			}
+
+			// Take out every stack this recipe has no use for, then refill what's missing.
+			private static void Sort(manufacturing m)
+			{
+				Recipe recipe = Traverse.Create(m).Field("selectedRecipe").GetValue<Recipe>();
+				if (recipe == null || m.InputOutputStorage == null) return;
+				if (recipe.Input == null) recipe.SetItems();
+				Recipe.RecipeRequirementData[] reqs = CraftingBaseHelperFunctions.CreateRequirements(recipe, true);
+				Item liquid = null;
+				try { CraftingBaseHelperFunctions.StorageHasRequiredItems(recipe, new ItemStack[0], out liquid); } catch (Exception) { }
+				bool variant = recipe.variantItemCategory != VariantCategory.None && ItemVariantManager.instance != null;
+				int moved = 0;
+				foreach (SlotController sc in new List<SlotController>(Movable(m.InputOutputStorage.Slots)))
+				{
+					ItemStack st = sc.itemStack;
+					if (Useful(recipe, reqs, st, variant, liquid)) continue;
+					int k = ToBank(st.itemReference.Item, st.itemAmount, st.ownerId, st.Meta);
+					if (k > 0) { Shrink(sc, k); moved++; }
+				}
+				if (moved > 0) Refresh(m.InputOutputStorage);
+				int still, before;
+				if (PlanStation(m, recipe, 1, out still, out before, true).Count > 0) FillStation(m, recipe, 1, true);
+				else if (moved > 0) { try { m.CheckItems(true); } catch (Exception) { } }
+			}
+
+			private static bool Useful(Recipe recipe, Recipe.RecipeRequirementData[] reqs, ItemStack st, bool variant, Item liquid)
+			{
+				for (int j = 0; j < reqs.Length; j++)
+				{
+					var t = Copy(reqs[j]);
+					float before = t.requiredAmount = 100000f;
+					t = CraftingBaseHelperFunctions.ProcessRequirementWithItemStack(t, st, recipe);
+					if (before - t.requiredAmount > 0.0001f) return true;
+				}
+				if (variant)
+				{
+					try { if (HasVariant(recipe, new[] { st }, 1, liquid)) return true; } catch (Exception) { return true; }
+				}
+				return false;
+			}
 		}
 
 		internal static class Hooks
