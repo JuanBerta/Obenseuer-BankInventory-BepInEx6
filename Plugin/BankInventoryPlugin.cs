@@ -10,7 +10,7 @@ using OS.Items;
 
 namespace BankInventoryMod
 {
-	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.9.9")]
+	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.10.0")]
 	public class BankInventoryPlugin : BaseUnityPlugin
 	{
 		private BankStorage bank;
@@ -45,6 +45,7 @@ namespace BankInventoryMod
 			// Take ingredients from the bank at crafting stations and furniture workbenches.
 			CraftFromBank.Init(Config, Logger, gameObject);
 			BankSearch.Init(gameObject, new Harmony("com.juanberta.obenseuer.bankinventory.search"));
+			AltHoverMove.Init(Config, Logger, gameObject, new Harmony("com.juanberta.obenseuer.bankinventory.althover"));
 
 			SceneManager.sceneLoaded += OnSceneLoaded;
 			EnsureBankExists();

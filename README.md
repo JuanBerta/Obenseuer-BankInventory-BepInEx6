@@ -11,7 +11,7 @@ AIGC:
 
 # Obenseuer-BankInventory (BepInEx 6)
 
-**Version 1.5.0** (BepInEx 6 edition)
+**Version 1.10.0** (BepInEx 6 edition)
 
 ## Installation (BepInEx 6)
 
@@ -25,6 +25,7 @@ A BepInEx 6 mod for [Obenseuer](https://store.steampowered.com/app/1554640/Obens
 
 - Open/close the bank with a hotkey (default `O`).
 - Deposit items from your inventory by dragging them into the bank (or use the game's "take all" button to withdraw everything).
+- **Alt + hover** (optional, off by default): hold Alt and point at an item to move its whole stack to the other open inventory. Setting `Hover > AltHoverMove`.
 - **Stack button**: moves matching items from your main inventory into the bank in two passes (top up existing stacks, then place the rest into free slots), inspired by LOMS' Inventory Tweaks. It only uses the player main inventory as the source and never touches the Backpack item (14930).
 - **Infinite storage**: starts with 30 slots; whenever the storage becomes full it automatically grows by one page. You can never lose items to the floor because there is always at least one free slot.
 - **Search**: a search box at the top of the screen filters the bank to matching stacks from every page (name, liquid inside or category).
@@ -58,6 +59,7 @@ The config file `BepInEx/config/com.juanberta.obenseuer.bankinventory.cfg` is ge
 | General | `NextPageKey` | `Shift + ]` (RightBracket) | Key to go to the next bank page |
 | General | `PreviousPageKey` | `Shift + [` (LeftBracket) | Key to go to the previous bank page |
 | General | `StackButton` | `true` | Show the mod's STACK button next to Sort / Take All in the bank panel. Set to `false` if you use Inventory Tweaks and don't want a second STACK button |
+| Hover | `AltHoverMove` | `false` | Hold Alt and hover an item to move its whole stack to the other open inventory |
 | Storage | `BaseCapacity` | `30` | Initial number of slots. The bank expands automatically when it becomes full |
 | Storage | `PageSize` | `88` | Slots shown per page (the game UI grid supports 88 slots) |
 

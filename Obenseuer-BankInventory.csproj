@@ -92,6 +92,7 @@
     <Compile Include="Plugin\BankBackup.cs" />
     <Compile Include="Plugin\CraftFromBank.cs" />
     <Compile Include="Plugin\BankSearch.cs" />
+    <Compile Include="Plugin\AltHoverMove.cs" />
     <Compile Include="Plugin\TooltipGuard.cs" />
     <Compile Include="Plugin\ManufacturingAutoFill.cs" />
     <Compile Include="Plugin\BankInventoryPlugin.cs" />

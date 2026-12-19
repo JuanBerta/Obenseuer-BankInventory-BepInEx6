@@ -1,6 +1,10 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.10.0
+--------------------
+- New setting Hover > AltHoverMove (off by default): hold Alt and point at an item to send its whole stack to the other open inventory (the bank, a storage, or your inventory). It uses the game's own quick move, and does nothing while trading, recycling bottles or at a liquid storage, so nothing is sold, destroyed or poured by accident.
+
 v1.9.9
 --------------------
 - Station sorting now keeps the outputs in the station by default: ingredients and usable containers first, finished outputs (full bottles...) after them, same items together. New setting Crafting > SortOutputsTo: Station (default) or Bank (the 1.9.8 behaviour).
