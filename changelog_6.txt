@@ -1,6 +1,10 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.12.0
+--------------------
+- New: auto loot (setting AutoLoot > Enabled, on by default). Point at an item in any open inventory and press the middle mouse button to mark that kind of item (press again to unmark). Whenever you then open a container that is not yours (not your furniture or workstation), every marked item in it is moved to your inventory, and into the bank if the inventory is full. Marked items get a green frame in every inventory, storage and the bank, so you can see what is marked. The marks belong to the game save (autoloot.txt in the save folder). The bank, the backpack and trade windows are never looted.
+
 v1.11.0
 --------------------
 - New setting Storage > ScrollableBank (off by default): show the whole bank as one long page and scroll it with the mouse wheel, instead of pages of 88 slots. A thin bar on the right shows where you are; [ and ] scroll one screen; the bank still grows by itself and scrolls down to the new slots. Takes effect the next time you open the bank. The normal paged view is unchanged.
