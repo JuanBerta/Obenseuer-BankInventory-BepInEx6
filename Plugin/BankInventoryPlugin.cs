@@ -378,14 +378,17 @@ namespace BankInventoryMod
 		{
 			if (BankScroll.Active)
 			{
-				// One long page: every slot is shown (or only the search matches). Scrolling does the paging.
+				// One long page: the scroll view shows only the rows on screen (thousands of active slots made the
+				// game lag), so switch everything off here and hand it the slots to lay out (all, or the search matches).
+				var list = new System.Collections.Generic.List<SlotController>(bank.Slots.Length);
 				for (int i = 0; i < bank.Slots.Length; i++)
 				{
 					SlotController sc = bank.Slots[i];
 					if (sc == null || sc.slot == null || sc.slot.gameObject == null) continue;
-					bool show = !BankSearch.Active || BankSearch.Matches(sc.itemStack);
-					if (sc.slot.gameObject.activeSelf != show) sc.slot.gameObject.SetActive(show);
+					if (sc.slot.gameObject.activeSelf) sc.slot.gameObject.SetActive(false);
+					if (!BankSearch.Active || BankSearch.Matches(sc.itemStack)) list.Add(sc);
 				}
+				BankScroll.SetItems(list);
 				return;
 			}
 
