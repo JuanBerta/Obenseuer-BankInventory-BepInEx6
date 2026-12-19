@@ -10,7 +10,7 @@ using OS.Items;
 
 namespace BankInventoryMod
 {
-	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.10.0")]
+	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.11.0")]
 	public class BankInventoryPlugin : BaseUnityPlugin
 	{
 		private BankStorage bank;
@@ -41,6 +41,9 @@ namespace BankInventoryMod
 				"How many slots are shown per page (the game UI grid supports 88 slots).");
 			stackButton = Config.Bind("General", "StackButton", true,
 				"Show the mod's STACK button next to Sort / Take All in the bank panel. Set to false if you use Inventory Tweaks and don't want a second STACK button.");
+
+			// Optional one-page scrolling view (off by default).
+			BankScroll.Init(Config);
 
 			// Take ingredients from the bank at crafting stations and furniture workbenches.
 			CraftFromBank.Init(Config, Logger, gameObject);
@@ -185,6 +188,8 @@ namespace BankInventoryMod
 				bank.CurrentPage = bank.TotalPages - 1;
 				ApplyPageVisibility();
 				UpdateTitle();
+				// Scrollable view: scroll down to the new empty slots instead.
+				if (BankScroll.Active) BankScroll.ScrollToEnd();
 			}
 			}
 
@@ -257,6 +262,12 @@ namespace BankInventoryMod
 
 		private void ChangePage(int delta)
 		{
+			// Scrollable view has no pages: [ and ] scroll one screen up/down instead.
+			if (BankScroll.Active)
+			{
+				BankScroll.ScrollPages(delta);
+				return;
+			}
 			int total = bank.TotalPages;
 			if (total <= 1)
 				return;
@@ -342,6 +353,10 @@ namespace BankInventoryMod
 				if (sc.slot != null)
 					sc.slot.playerSlot = false;
 			}
+
+			// Scrollable view: wrap the slot panel in a clipped, scrolling viewport (does nothing when the setting is off).
+			if (BankScroll.Active)
+				BankScroll.Attach(panel.gameObject);
 		}
 
 		/// <summary>Show only the slots belonging to the current page, hide the rest.
@@ -361,6 +376,19 @@ namespace BankInventoryMod
 
 		private void ApplyPageVisibility()
 		{
+			if (BankScroll.Active)
+			{
+				// One long page: every slot is shown (or only the search matches). Scrolling does the paging.
+				for (int i = 0; i < bank.Slots.Length; i++)
+				{
+					SlotController sc = bank.Slots[i];
+					if (sc == null || sc.slot == null || sc.slot.gameObject == null) continue;
+					bool show = !BankSearch.Active || BankSearch.Matches(sc.itemStack);
+					if (sc.slot.gameObject.activeSelf != show) sc.slot.gameObject.SetActive(show);
+				}
+				return;
+			}
+
 			if (BankSearch.Active)
 			{
 				// Searching: show the matching stacks from every page (one page worth at most).
@@ -392,6 +420,9 @@ namespace BankInventoryMod
 		{
 			if (bank == null)
 				return;
+
+			// Give the panel its normal layout back before the slots leave it.
+			BankScroll.Detach();
 
 			Transform holder = SlotHolder();
 			for (int i = 0; i < bank.Slots.Length; i++)
@@ -445,11 +476,12 @@ namespace BankInventoryMod
 		{
 			int total = bank.TotalPages;
 			string title = "Bank Inventory \u2014 Page " + (bank.CurrentPage + 1) + "/" + total;
+			if (BankScroll.Active) title = "Bank Inventory \u2014 " + bank.Slots.Length + " slots";
 			if (BankSearch.Active)
 			{
 				int found = 0;
 				foreach (SlotController sc in bank.Slots) if (sc != null && BankSearch.Matches(sc.itemStack)) found++;
-				title = "Bank Inventory \u2014 " + found + " found" + (found > bank.PageSize ? " (first " + bank.PageSize + ")" : "");
+				title = "Bank Inventory \u2014 " + found + " found" + (!BankScroll.Active && found > bank.PageSize ? " (first " + bank.PageSize + ")" : "");
 			}
 			if (BankSearch.Active && title == lastTitle && bank.title == title) return;
 			lastTitle = title;
