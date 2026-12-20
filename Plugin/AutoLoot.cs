@@ -168,6 +168,9 @@ namespace BankInventoryMod
 					if (st == null || st.itemId < 0 || st.itemAmount <= 0 || !marked.Contains(st.itemId)) continue;
 					if (st.itemReference == null) st.SetItemReference();
 					if (st.itemReference == null || st.itemReference.Item == null) continue;
+					// Never take what belongs to someone else (taking it would be stealing: the game treats owner ids above 1 as other
+					// people's), nor items already flagged as stolen. Those stay where they are, so auto loot can never start a crime.
+					if (st.ownerId > 1 || st.GetMetaOfType<ItemStolenData>() != null) continue;
 					Item item = st.itemReference.Item;
 					last = item.Title;
 					int before = st.itemAmount;
