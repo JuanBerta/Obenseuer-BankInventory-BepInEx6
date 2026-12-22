@@ -1,6 +1,10 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.12.3
+--------------------
+- Fixed: auto loot took marked items out of workstations that are not yours. Workstations are now always left alone, so your crafting materials stay in them.
+
 v1.12.2
 --------------------
 - Fixed: the auto loot message showed one item name with the amount of everything taken. Each kind of item now gets its own message with its own amount.

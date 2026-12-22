@@ -18,8 +18,8 @@ namespace BankInventoryMod
 	/// first into your inventory (the game's own move, so its normal checks and the backpack rules apply),
 	/// and whatever does not fit goes into the bank.
 	///
-	/// "Not yours" = a Storage that is not part of placed furniture (placed furniture and workstations carry a
-	/// FurniturePlaceable component). The bank, the backpack and trade windows are never looted.
+	/// "Not yours" = a Storage that is not part of placed furniture (placed furniture carries a FurniturePlaceable
+	/// component). Workstations (CraftingBase), the bank, the backpack and trade windows are never looted.
 	/// The marks belong to one game save: they are kept in autoloot.txt inside the save folder, next to the bank backup.
 	/// </summary>
 	internal class AutoLoot : MonoBehaviour
@@ -36,7 +36,7 @@ namespace BankInventoryMod
 		{
 			log = logger;
 			enabled = config.Bind("AutoLoot", "Enabled", true,
-				"Middle mouse on an item marks it for auto loot: when you open a container that is not yours (not your furniture or workstation), every marked item in it moves to your inventory, and to the bank if the inventory is full.");
+				"Middle mouse on an item marks it for auto loot: when you open a container that is not yours (not your furniture, and never a workstation), every marked item in it moves to your inventory, and to the bank if the inventory is full.");
 			host = hostObject.AddComponent<AutoLoot>();
 
 			// Installed on its own, so if it does not fit a game build the other patches still work.
@@ -142,7 +142,10 @@ namespace BankInventoryMod
 			{
 				if (__instance is BankStorage) return;
 				if (BackpackStorage.instance != null && BackpackStorage.instance.GetStorage() == __instance) return;
-				if (__instance.GetComponentInParent<FurniturePlaceable>() != null) return;   // your furniture or workstation
+				if (__instance.GetComponentInParent<FurniturePlaceable>() != null) return;   // your furniture
+				// Workstations keep their materials, whoever owns them: what is in there is waiting to be crafted. Every
+				// station (drill, stove, garden plot...) is a CraftingBase with its Storage on the same object.
+				if (__instance.GetComponent<CraftingBase>() != null) return;
 				Load();
 				if (marked.Count == 0) return;
 				host.StartCoroutine(LootWhenReady(__instance));
