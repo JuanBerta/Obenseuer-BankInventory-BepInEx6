@@ -489,15 +489,48 @@ namespace BankInventoryMod
 		// ---- How many crafts the station + bank can cover ----
 
 		internal const int MaxAmount = 999;
+		private const float MaxLiters = 10000f;
+
+		// ---- Liquid recipes: the amount is shown and typed in liters ----
+
+		// How many liters one craft of this recipe makes (its first liquid output); 0 = the recipe makes no liquid.
+		// A fermenter makes 0.1 L per craft, a distillery for example 7 L.
+		internal static float LitersPerCraft(Recipe recipe)
+		{
+			try
+			{
+				if (recipe == null) return 0f;
+				if (recipe.Output == null) recipe.SetItems();
+				foreach (KeyValuePair<Item, float> o in recipe.Output)
+					if (o.Key != null && o.Value > 0f && o.Key.Categories != null && o.Key.Categories.Contains("Liquid")) return o.Value;
+			}
+			catch (Exception) { }
+			return 0f;
+		}
+
+		// The most crafts that can be asked for. 999 crafts is only 99.9 L in a fermenter, so liquid recipes
+		// are limited by liters instead.
+		internal static int AmountCap(Recipe recipe)
+		{
+			float liters = LitersPerCraft(recipe);
+			return liters > 0f ? Mathf.Max(MaxAmount, Mathf.RoundToInt(MaxLiters / liters)) : MaxAmount;
+		}
+
+		// "24" for ordinary recipes, "2.4L" for liquid ones.
+		internal static string AmountText(int crafts, float litersPerCraft)
+		{
+			if (litersPerCraft <= 0f) return crafts.ToString();
+			return ((float)Math.Round(crafts * (double)litersPerCraft, 1)).ToString("0.#") + "L";
+		}
 
 		internal static int MaxStation(CraftingBase station, Recipe recipe)
 		{
 			int still, before;
 			Func<int, bool> ok = n => { PlanStation(station, recipe, n, out still, out before); return still == 0; };
 			if (!ok(1)) return 0;
-			int lo = 1, hi = 2;
-			while (hi <= MaxAmount && ok(hi)) { lo = hi; hi *= 2; }
-			if (hi > MaxAmount) { if (ok(MaxAmount)) return MaxAmount; hi = MaxAmount; }
+			int lo = 1, hi = 2, cap = AmountCap(recipe);
+			while (hi <= cap && ok(hi)) { lo = hi; hi *= 2; }
+			if (hi > cap) { if (ok(cap)) return cap; hi = cap; }
 			while (hi - lo > 1) { int mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
 			return lo;
 		}
@@ -911,6 +944,8 @@ namespace BankInventoryMod
 		private bool takeUsable, returnUsable;
 		private int kind;   // 1 = station, 2 = workbench
 		private int max;
+		private float liters;   // liters one craft makes, for liquid recipes (0 = count crafts)
+		private int cap = CraftFromBank.MaxAmount;
 		private object lastTarget;
 
 		// Typing an amount: click the "x24" box, type, Enter (or click away) to set it, Esc to cancel.
@@ -976,11 +1011,13 @@ namespace BankInventoryMod
 					kind = 1;
 					Recipe r = CraftFromBank.ShownRecipe;
 					if (!ReferenceEquals(r, lastTarget)) { lastTarget = r; CraftFromBank.Amount = 1; editing = false; EditingAmount = false; }
+					liters = CraftFromBank.LitersPerCraft(r);
+					cap = CraftFromBank.AmountCap(r);
 					max = CraftFromBank.MaxStation(st, r);
 					int n = CraftFromBank.Amount;
 					var plan = CraftFromBank.PlanStation(st, r, n, out still, out before);
 					takeUsable = plan.Count > 0;
-					string what = (n > 1 ? n + "x " : "") + r.Name;
+					string what = (liters > 0f ? CraftFromBank.AmountText(n, liters) + " " : n > 1 ? n + "x " : "") + r.Name;
 					takeLabel = before == 0 ? "Station has everything for " + what : takeUsable ? "Take ingredients for " + what + " (" + plan.Count + ")" : what + ": bank has none of the missing ingredients";
 					int back = CraftFromBank.StationReturnCount(st);
 					returnUsable = back > 0;
@@ -991,6 +1028,8 @@ namespace BankInventoryMod
 					kind = 2;
 					TaskItemBlueprint bp = CraftFromBank.ShownBlueprint;
 					if (!ReferenceEquals(bp, lastTarget)) { lastTarget = bp; CraftFromBank.Amount = 1; editing = false; EditingAmount = false; }
+					liters = 0f;
+					cap = CraftFromBank.MaxAmount;
 					max = CraftFromBank.MaxBlueprint(bp);
 					int n = CraftFromBank.Amount;
 					var plan = CraftFromBank.PlanBlueprint(bp, n, out still, out before);
@@ -1083,20 +1122,22 @@ namespace BankInventoryMod
 			if (kind == 0 || takeLabel == null || !Cursor.visible) { StopEditing(); return; }
 			Styles();
 			int n = CraftFromBank.Amount;
-			string amountText = "x" + n;
-			string maxText = "Max " + max;
-			float total = Width("-", style) + Width("x999", box) + Width("+", style) + Width(maxText, style)
+			string amountText = liters > 0f ? CraftFromBank.AmountText(n, liters) : "x" + n;
+			string maxText = "Max " + CraftFromBank.AmountText(max, liters);
+			Vector2 asz = box.CalcSize(new GUIContent("x999"));
+			asz.x = Mathf.Max(asz.x, box.CalcSize(new GUIContent(amountText)).x);
+			float total = Width("-", style) + asz.x + 6f + Width("+", style) + Width(maxText, style)
 			            + Width(takeLabel, takeUsable ? style : hint) + 10f + Width(returnLabel, returnUsable ? style : hint)
 			            + (showFill ? 10f + Width(FillText(), style) : 0f);
 			float x = Mathf.Max(8f, (Screen.width - total) / 2f), y = 12f;
-			int step = Event.current.shift ? 10 : 1;
+			// - and + move by one craft, or by about 1 L for liquid recipes; Shift = ten times that.
+			int step = (liters > 0f ? Mathf.Max(1, Mathf.RoundToInt(1f / liters)) : 1) * (Event.current.shift ? 10 : 1);
 			bool changed = false;
 			if (Btn(ref x, y, "-", n > 1)) { CraftFromBank.Amount = Mathf.Max(1, n - step); changed = true; StopEditing(); }
-			Vector2 asz = box.CalcSize(new GUIContent("x999"));
 			Rect amountRect = new Rect(x, y, asz.x, asz.y);
 			if (AmountBox(amountRect, amountText)) changed = true;
 			x += asz.x + 6f;
-			if (Btn(ref x, y, "+", n < CraftFromBank.MaxAmount)) { CraftFromBank.Amount = Mathf.Min(CraftFromBank.MaxAmount, n + step); changed = true; }
+			if (Btn(ref x, y, "+", n < cap)) { CraftFromBank.Amount = Mathf.Min(cap, n + step); changed = true; }
 			if (Btn(ref x, y, maxText, max > 0 && max != n)) { CraftFromBank.Amount = max; changed = true; }
 			bool take = Btn(ref x, y, takeLabel, takeUsable);
 			x += 10f;
@@ -1135,7 +1176,7 @@ namespace BankInventoryMod
 				if (GUI.Button(r, new GUIContent(shown, "Click to type an amount"), box))
 				{
 					editing = true; focusPending = true;
-					typed = CraftFromBank.Amount.ToString();
+					typed = CraftFromBank.AmountText(CraftFromBank.Amount, liters).TrimEnd('L');
 				}
 				EditingAmount = false;
 				return false;
@@ -1169,16 +1210,29 @@ namespace BankInventoryMod
 		// Checks the typed amount and sets it. Returns true when the amount changed.
 		private bool Apply(string text)
 		{
-			string t = (text ?? "").Trim().TrimStart('x', 'X').Trim();
+			string t = (text ?? "").Trim().TrimStart('x', 'X').TrimEnd('l', 'L').Trim();
 			int v;
 			if (t.Length == 0) return false;
-			if (!int.TryParse(t, out v)) { Note("\"" + t + "\" isn't a number. Type a whole number, like 10.", true); return false; }
-			if (v < 1) { Note("The amount must be at least 1.", true); return false; }
-			int cap = CraftFromBank.MaxAmount;
-			if (v > cap) { Note("The most is " + cap + ". Set to " + cap + ".", true); v = cap; }
+			if (liters > 0f)
+			{
+				// Typed in liters (comma or point): rounded up to whole crafts.
+				float wanted;
+				if (!float.TryParse(t.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out wanted) || float.IsNaN(wanted))
+				{ Note("\"" + t + "\" isn't a number. Type the liters, like 50.", true); return false; }
+				if (wanted <= 0f) { Note("The amount must be more than 0 L.", true); return false; }
+				v = Mathf.Max(1, Mathf.CeilToInt(Mathf.Min(wanted / liters, cap + 1f) - 0.001f));
+				if (v <= cap && Mathf.Abs(v * liters - wanted) > 0.05f)
+					Note("This recipe makes " + CraftFromBank.AmountText(1, liters) + " at a time. Set to " + CraftFromBank.AmountText(v, liters) + ".", false);
+			}
+			else
+			{
+				if (!int.TryParse(t, out v)) { Note("\"" + t + "\" isn't a number. Type a whole number, like 10.", true); return false; }
+				if (v < 1) { Note("The amount must be at least 1.", true); return false; }
+			}
+			if (v > cap) { Note("The most is " + CraftFromBank.AmountText(cap, liters) + ". Set to " + CraftFromBank.AmountText(cap, liters) + ".", true); v = cap; }
 			if (max > 0 && v > max)
 			{
-				Note("You only have enough for " + max + ". Set to " + max + ".", true);
+				Note("You only have enough for " + CraftFromBank.AmountText(max, liters) + ". Set to " + CraftFromBank.AmountText(max, liters) + ".", true);
 				v = max;
 			}
 			else if (max == 0 && v > 1)

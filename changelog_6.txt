@@ -1,6 +1,11 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.12.4
+--------------------
+- Liquid recipes now show the crafting amount in liters (50L instead of x500), and you can type the liters you want.
+- Liquid recipes are no longer limited to 999 crafts (only 99.9 L in a fermenter).
+
 v1.12.3
 --------------------
 - Fixed: auto loot took marked items out of workstations that are not yours. Workstations are now always left alone, so your crafting materials stay in them.

@@ -43,7 +43,7 @@ Obenseuer-BankInventory-BepInEx6-v1.9.6.rar : Bank Inventory 1.9.6 for BepInEx 6
 - Fixed: the bank was slow to open and to change page once it had many pages (11 here). The slots are reused instead of rebuilt each time.
 1.6.1
 - Type the amount: click the amount box (x1) on the crafting bar, type a number and press Enter (or click elsewhere); Esc cancels. Game keys are ignored while you type.
-- The amount is checked: more than your ingredients allow is set to the most you can make; 0, negative numbers and text keep the old amount; the most is 999. A short note under the box says what happened.
+- The amount is checked: more than your ingredients allow is set to the most you can make; 0, negative numbers and text keep the old amount; the most is 999 (liquid recipes are counted in liters and can go higher). A short note under the box says what happened.
 1.6.0
 - New: search any storage (backpack, crates, fridges...). Matching slots are outlined and the rest dimmed; the bank still filters across all its pages.
 1.5.0
