@@ -160,8 +160,10 @@ namespace BankInventoryMod
 				if (storage == null || storage.Slots == null) yield break;
 				if (Inventory.instance == null || Inventory.instance.ForeignSlots != storage.Slots) yield break;   // closed again, or another one is open
 				if (TradePanel.instance != null && TradePanel.instance.activeTrade != null) yield break;
-				int taken = 0, banked = 0;
-				string last = null;
+				// Counted per item name, so each kind of item gets its own message with its own amounts.
+				var order = new List<string>();
+				var taken = new Dictionary<string, int>();
+				var banked = new Dictionary<string, int>();
 				foreach (SlotController sc in storage.Slots)
 				{
 					ItemStack st = sc != null ? sc.itemStack : null;
@@ -172,21 +174,29 @@ namespace BankInventoryMod
 					// people's), nor items already flagged as stolen. Those stay where they are, so auto loot can never start a crime.
 					if (st.ownerId > 1 || st.GetMetaOfType<ItemStolenData>() != null) continue;
 					Item item = st.itemReference.Item;
-					last = item.Title;
-					int before = st.itemAmount;
+					string name = item.Title;
+					int got = 0, stored = 0;
 					if (Inventory.instance.InventoryIsNotFull(item.ID, st.ownerId, 1, st.Meta))
 					{
 						int moved;
 						sc.MoveToInventory(out moved, st.itemAmount);   // the game's own move out of a container
-						taken += moved;
+						got = moved;
 					}
 					if (sc.itemStack.itemId >= 0 && sc.itemStack.itemAmount > 0 && BankStorage.Instance != null)
-						banked += ToBank(sc);
+						stored = ToBank(sc);
+					if (got + stored <= 0) continue;
+					if (!taken.ContainsKey(name)) { order.Add(name); taken[name] = 0; banked[name] = 0; }
+					taken[name] += got;
+					banked[name] += stored;
 				}
-				if (taken + banked > 0)
+				if (order.Count > 0)
 				{
-					string text = "Looted " + (last ?? "items") + (taken > 0 ? " x" + taken : "") + (banked > 0 ? " (" + banked + " to the bank)" : "");
-					if (Notifications.instance != null) Notifications.instance.CreateNotification("Auto loot", text);
+					foreach (string name in order)
+					{
+						int total = taken[name] + banked[name];
+						string text = "Looted " + name + " x" + total + (banked[name] > 0 ? " (" + banked[name] + " to the bank)" : "");
+						if (Notifications.instance != null) Notifications.instance.CreateNotification("Auto loot", text);
+					}
 					try { Inventory.instance.UpdateAllSlots(); } catch (Exception) { }
 				}
 			}
