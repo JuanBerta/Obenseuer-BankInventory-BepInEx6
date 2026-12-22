@@ -173,6 +173,11 @@ namespace BankInventoryMod
 			};
 		}
 
+		private static bool IsTool(Item item)
+		{
+			return item != null && item.Categories != null && (item.Categories.Contains("Utility") || item.Categories.Contains("Tableware"));
+		}
+
 		// What to move from the bank so the station has everything; missing = requirements the bank can't cover.
 		internal static List<Move> PlanStation(CraftingBase station, Recipe recipe, int multiplier, out int stillMissing, out int missingBefore, bool includeInventory = false)
 		{
@@ -191,12 +196,12 @@ namespace BankInventoryMod
 				return moves;
 			}
 			Recipe.RecipeRequirementData[] reqs = CraftingBaseHelperFunctions.CreateRequirements(recipe, true);
-			// Tools (utility items, tableware...) are needed once, not once per craft: the game marks them
-			// with amount 0 when it asks for "non-executable" requirements.
-			Recipe.RecipeRequirementData[] consumed = CraftingBaseHelperFunctions.CreateRequirements(recipe, false);
 			int mult = Mathf.Max(1, multiplier);
+			// Tools (utility items, tableware) are needed once, not once per craft; everything else is used up
+			// each time. The game's "non-executable" requirements can't be used to tell them apart: that list
+			// also zeroes water, which made a big batch ask for only one craft's worth of it.
 			for (int i = 0; i < reqs.Length; i++)
-				if (i >= consumed.Length || consumed[i].requiredAmount > 0f) reqs[i].requiredAmount *= mult;
+				if (!IsTool(reqs[i].requiredItem)) reqs[i].requiredAmount *= mult;
 			foreach (ItemStack st in station.InputSlots)
 			{
 				if (st == null || st.itemId < 0 || st.itemAmount <= 0) continue;
@@ -513,7 +518,23 @@ namespace BankInventoryMod
 		internal static int AmountCap(Recipe recipe)
 		{
 			float liters = LitersPerCraft(recipe);
-			return liters > 0f ? Mathf.Max(MaxAmount, Mathf.RoundToInt(MaxLiters / liters)) : MaxAmount;
+			int cap = liters > 0f ? Mathf.Max(MaxAmount, Mathf.RoundToInt(MaxLiters / liters)) : MaxAmount;
+			return Mathf.Min(cap, StationCap(recipe));
+		}
+
+		// A kettle, fermenter, still... only holds so much. Same limit the game applies to one batch:
+		// capacity (in deciliters) against the recipe's liquid input or output, whichever is larger.
+		private static int StationCap(Recipe recipe)
+		{
+			try
+			{
+				var mp = Station as manufacturingProcess;
+				if (mp == null || recipe == null) return int.MaxValue;
+				float perCraft = Mathf.Max(mp.GetRecipeInputLiquidAmount(recipe), mp.GetRecipeOutputLiquidAmount(recipe));
+				if (perCraft <= 0f) return int.MaxValue;   // no liquid in the recipe: the tank doesn't limit it
+				return Mathf.Max(1, Mathf.FloorToInt(mp.capacity / 10f / perCraft + 0.001f));
+			}
+			catch (Exception) { return int.MaxValue; }
 		}
 
 		// "24" for ordinary recipes, "2.4L" for liquid ones.

@@ -1,6 +1,11 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.12.5
+--------------------
+- Fixed: at crafting stations, water was only counted for one batch, so Take ingredients brought too little of it and Max ignored how much you had.
+- Fixed: Max and the amount no longer go above what the station can hold (for example 30L in a mashing kettle).
+
 v1.12.4
 --------------------
 - Liquid recipes now show the crafting amount in liters (50L instead of x500), and you can type the liters you want.
