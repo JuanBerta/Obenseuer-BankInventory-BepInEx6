@@ -1,6 +1,10 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.13.0
+--------------------
+- New: in a shop, hold Alt and point at an item to sell it (your items) or buy it (the shop's items), the whole stack at once. On by default; turn it off with Hover > AltHoverTrade.
+
 v1.12.5
 --------------------
 - Fixed: at crafting stations, water was only counted for one batch, so Take ingredients brought too little of it and Max ignored how much you had.

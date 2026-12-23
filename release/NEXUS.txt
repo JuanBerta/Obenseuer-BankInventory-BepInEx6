@@ -2,9 +2,11 @@
 A bank you can open anywhere with infinite, multi-page, searchable storage. Take crafting ingredients for as many crafts as you want straight from the bank and send leftovers back, and pay tenement upgrades with bank materials.
 
 === FILE DESCRIPTIONS ===
-Obenseuer-BankInventory-BepInEx6-v1.12.5.zip : Bank Inventory 1.12.5 for BepInEx 6. Extract into the Obenseuer folder (replaces the old DLL).
+Obenseuer-BankInventory-BepInEx6-v1.13.0.zip : Bank Inventory 1.13.0 for BepInEx 6. Extract into the Obenseuer folder (replaces the old DLL).
 
 === CHANGELOG (Nexus "Changelogs" tab) ===
+1.13.0
+- New: in a shop, hold Alt and point at an item to sell it (your items) or buy it (the shop's items), the whole stack at once. On by default; turn it off with Hover > AltHoverTrade.
 1.12.5
 - Fixed: at crafting stations, water was only counted for one batch, so Take ingredients brought too little of it and Max ignored how much you had.
 - Fixed: Max and the amount no longer go above what the station can hold (for example 30L in a mashing kettle).

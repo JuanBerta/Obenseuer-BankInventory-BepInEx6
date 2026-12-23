@@ -27,6 +27,7 @@ A BepInEx 6 mod for [Obenseuer](https://store.steampowered.com/app/1554640/Obens
 - Deposit items from your inventory by dragging them into the bank (or use the game's "take all" button to withdraw everything).
 - **Scrollable bank** (optional, off by default): the whole bank as one long page you scroll with the mouse wheel, instead of pages. Setting `Storage > ScrollableBank`.
 - **Alt + hover** (optional, off by default): hold Alt and point at an item to move its whole stack to the other open inventory. Setting `Hover > AltHoverMove`.
+- **Alt + hover to buy and sell** (on by default): in a shop, hold Alt and point at an item to sell (your side) or buy (the shop's side) the whole stack, with no amount slider. The game's money, stolen item and space checks still apply. Setting `Hover > AltHoverTrade`.
 - **Stack button**: moves matching items from your main inventory into the bank in two passes (top up existing stacks, then place the rest into free slots), inspired by LOMS' Inventory Tweaks. It only uses the player main inventory as the source and never touches the Backpack item (14930).
 - **Infinite storage**: starts with 30 slots; whenever the storage becomes full it automatically grows by one page. You can never lose items to the floor because there is always at least one free slot.
 - **Search**: a search box at the top of the screen filters the bank to matching stacks from every page (name, liquid inside or category).
@@ -61,6 +62,7 @@ The config file `BepInEx/config/com.juanberta.obenseuer.bankinventory.cfg` is ge
 | General | `PreviousPageKey` | `Shift + [` (LeftBracket) | Key to go to the previous bank page |
 | General | `StackButton` | `true` | Show the mod's STACK button next to Sort / Take All in the bank panel. Set to `false` if you use Inventory Tweaks and don't want a second STACK button |
 | Hover | `AltHoverMove` | `false` | Hold Alt and hover an item to move its whole stack to the other open inventory |
+| Hover | `AltHoverTrade` | `true` | In a shop, hold Alt and hover an item to buy or sell the whole stack |
 | Storage | `BaseCapacity` | `30` | Initial number of slots. The bank expands automatically when it becomes full |
 | Storage | `ScrollableBank` | `false` | Show the whole bank as one page you scroll with the mouse wheel (`[` / `]` scroll one screen); applies the next time you open the bank |
 | Storage | `PageSize` | `88` | Slots shown per page (the game UI grid supports 88 slots) |
