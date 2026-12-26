@@ -37,8 +37,8 @@ namespace BankInventoryMod
 			altTradeOn = config.Bind("Hover", "AltHoverTrade", true,
 				"In a shop, hold Alt and hover an item to sell (your items) or buy (the shop's items) the whole stack at once. On by default.");
 
-			altStationOn = config.Bind("Hover", "AltHoverAtStations", false,
-				"Also use Alt hover while a crafting station, stove or farm is open. Off by default, because Alt is often held there for other things (such as Alt + Click on the Craft button) and items would move by accident.");
+			altStationOn = config.Bind("Hover", "AltHoverAtStations", true,
+				"Also use Alt hover while a crafting station, stove or farm is open. On by default. Turn it off if items move by accident while you hold Alt for something else (such as Alt + Click on the Craft button).");
 
 			host.AddComponent<AltHoverMove>();
 
