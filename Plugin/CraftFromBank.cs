@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Linq;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -824,6 +825,76 @@ namespace BankInventoryMod
 				if (m.AlwaysOn || m.On) return;
 				m.Toggle(true);
 				if (m.On) poweredByUs.Add(m);
+			}
+
+			// ---- Skip repeated list rebuilds ----
+
+			// Each rebuild of a station's recipe list destroys and recreates a button per recipe (about 150 ms with ~290),
+			// and one craft can ask for it several times in a row with nothing changed in between. When the request comes
+			// within two frames of the last rebuild and everything that shapes the list is the same, keep the list.
+			private static manufacturing builtFor;
+			private static int builtSig, builtFrame = -10, builtCount;
+
+			[HarmonyPatch(typeof(manufacturing), "CheckItems")]
+			[HarmonyPrefix]
+			private static bool CheckItemsPrefix(manufacturing __instance)
+			{
+				try
+				{
+					if (!IsShown(__instance)) return true;
+					return !(ReferenceEquals(__instance, builtFor) && Time.frameCount - builtFrame <= 2
+						&& builtCount > 0 && ListCount() == builtCount && ListSignature(__instance) == builtSig);
+				}
+				catch (Exception) { return true; }
+			}
+
+			[HarmonyPatch(typeof(manufacturing), "CheckItems")]
+			[HarmonyPostfix]
+			private static void CheckItemsPostfix(manufacturing __instance, bool __runOriginal)
+			{
+				try
+				{
+					if (!__runOriginal || !IsShown(__instance)) return;
+					builtFor = __instance; builtFrame = Time.frameCount; builtCount = ListCount(); builtSig = ListSignature(__instance);
+				}
+				catch (Exception) { builtFor = null; }
+			}
+
+			// Learning a recipe changes what is listed.
+			[HarmonyPatch(typeof(RecipeController), "AddRecipe", new Type[] { typeof(Recipe), typeof(bool), typeof(bool) })]
+			[HarmonyPostfix]
+			private static void AddRecipePostfix() { builtFor = null; }
+
+			private static bool IsShown(manufacturing m)
+			{
+				return m != null && !m.Autocraft && ReferenceEquals(CraftingBase.currentCraftingBase, m);
+			}
+
+			private static int ListCount()
+			{
+				return ManufacturingPanel.instance.manufacturingPanelUI.recipeListUI.currentRecipes.Count;
+			}
+
+			private static int ListSignature(manufacturing m)
+			{
+				unchecked
+				{
+					int h = m.PoweredAndActive ? 17 : 31;
+					h = h * 31 + Traverse.Create(m).Field("CraftingInProgress").GetValue<int>();
+					h = h * 31 + m.EquipmentQualityWithUpgrades.GetHashCode();
+					ItemStack[] slots = m.InputSlots;
+					if (slots == null) return Time.frameCount;   // can't tell what is in the station: never skip
+					foreach (ItemStack st in slots)
+					{
+						if (st == null) { h = h * 31; continue; }
+						h = h * 31 + RuntimeHelpers.GetHashCode(st);
+						h = h * 31 + st.itemId;
+						h = h * 31 + st.itemAmount;
+						ItemLiquidData liquid = st.GetMetaOfType<ItemLiquidData>();
+						if (liquid != null && liquid.liquidItem != null) h = h * 31 + liquid.liquidItem.ID;
+					}
+					return h;
+				}
 			}
 
 			// Take out every stack this recipe has no use for, then refill what's missing.
