@@ -484,11 +484,33 @@ namespace BankInventoryMod
 				movedStacks++;
 			}
 			try { Inventory.instance.UpdateAllSlots(); } catch (Exception) { }
+			RefreshWorkbench();
 			if (movedStacks == 0) return "Your inventory has no room for the materials.";
 			string msg = "Moved " + movedStacks + " stack" + (movedStacks > 1 ? "s" : "") + " from the bank to your inventory.";
 			if (full > 0) msg += " Your inventory ran out of room.";
 			else if (still > 0) msg += " The bank didn't have everything.";
 			return msg;
+		}
+
+		// The workbench only redraws its material counts and Craft button when you select a blueprint,
+		// so after moving materials we ask the game to redraw the selected one. Same calls the game makes
+		// on selection, minus rebuilding the 3D preview.
+		private static void RefreshWorkbench()
+		{
+			try
+			{
+				if (!WorkbenchOpen) return;
+				var ui = Traverse.Create(ShopController.instance).Property("ShopUI").GetValue<ShopBaseUI>();
+				if (ui == null || ui.currentSelection == null || ui.furnitureInfoUI == null) return;
+				BuildingSystem.FurnitureInfo info = ui.currentSelection.buildObject;
+				ui.furnitureInfoUI.UpdateFurnitureInfo(info, null, ui.currentSelection.shopSlotType);
+				// Redrawing resets the time to the full crafting time; put the remaining time back if this one is being made.
+				BaseCrafting crafting = ui.CurrentCrafting;
+				if (ui.IsCrafting() && crafting != null && info.taskItem == crafting.currentBlueprint)
+					ui.furnitureInfoUI.SetCraftingTime(crafting.craftingLength - crafting.currentCraftingTime);
+				ui.UpdateButton();
+			}
+			catch (Exception e) { UnityEngine.Debug.LogWarning("Bank Inventory: couldn't refresh the workbench: " + e.Message); }
 		}
 
 		// ---- How many crafts the station + bank can cover ----
@@ -649,6 +671,7 @@ namespace BankInventoryMod
 				moved++;
 			}
 			try { Inventory.instance.UpdateAllSlots(); } catch (Exception) { }
+			RefreshWorkbench();
 			return moved == 0 ? "You carry none of this blueprint's materials." : "Moved " + moved + " stack" + (moved > 1 ? "s" : "") + " of materials to the bank.";
 		}
 
