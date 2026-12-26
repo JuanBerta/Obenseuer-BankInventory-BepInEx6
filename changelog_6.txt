@@ -1,6 +1,11 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.13.2
+--------------------
+- Fixed: stutter at cooking and crafting stations with a big bank (the green/red recipe colouring and Max were far too slow).
+- The workbench amount now stays the same as Batch Furniture Craft's, if you use it.
+
 v1.13.1
 --------------------
 - Fixed: at the furniture workbench, the material counts and the Craft button didn't update after moving materials to or from the bank, so you had to close and reopen the menu.

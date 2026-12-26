@@ -160,6 +160,63 @@ namespace BankInventoryMod
 			}
 		}
 
+		// ---- Which stacks can satisfy a requirement ----
+
+		// The bank can hold thousands of stacks. Testing every one of them for every ingredient of every recipe took
+		// about 20 ms per recipe, which made cooking stations stutter. A stack can only count if it IS the ingredient
+		// or CONTAINS it as a liquid, so we index the stacks by those ids once per frame and test only the matches.
+		private sealed class StockIndex
+		{
+			internal int Frame = -1;
+			internal readonly List<SlotController> Slots = new List<SlotController>();
+			internal readonly Dictionary<int, List<int>> ById = new Dictionary<int, List<int>>();   // id -> positions in Slots
+
+			internal void Build(IEnumerable<SlotController> source)
+			{
+				Slots.Clear(); ById.Clear();
+				foreach (SlotController sc in source)
+				{
+					int pos = Slots.Count;
+					Slots.Add(sc);
+					Add(sc.itemStack.itemId, pos);
+					ItemLiquidData liquid = sc.itemStack.GetMetaOfType<ItemLiquidData>();
+					if (liquid != null && liquid.liquidItem != null) Add(liquid.liquidItem.ID, pos);
+				}
+			}
+
+			private void Add(int id, int pos)
+			{
+				List<int> list;
+				if (!ById.TryGetValue(id, out list)) ById[id] = list = new List<int>();
+				list.Add(pos);
+			}
+		}
+
+		private static readonly StockIndex bankIndex = new StockIndex(), allIndex = new StockIndex();
+
+		// The stacks that might count for this requirement, in the same order as a full scan (inventory, then bank).
+		private static List<SlotController> Candidates(Recipe.RecipeRequirementData r, bool includeInventory)
+		{
+			StockIndex index = includeInventory ? allIndex : bankIndex;
+			if (index.Frame != Time.frameCount)
+			{
+				index.Build(includeInventory ? InventoryAndBank() : BankSlots());
+				index.Frame = Time.frameCount;
+			}
+			var positions = new SortedSet<int>();
+			List<int> found;
+			if (r.requiredItem != null && index.ById.TryGetValue(r.requiredItem.ID, out found)) positions.UnionWith(found);
+			if (r.isGroup && r.groupData != null)
+				foreach (ItemGroupData.Groupitem g in r.groupData.itemGroup)
+					if (g.item != null && index.ById.TryGetValue(g.item.ID, out found)) positions.UnionWith(found);
+			var result = new List<SlotController>(positions.Count);
+			foreach (int pos in positions) result.Add(index.Slots[pos]);
+			return result;
+		}
+
+		// Called when stacks are moved, so a plan made later in the same frame doesn't use an old index.
+		private static void ForgetStockIndex() { bankIndex.Frame = allIndex.Frame = -1; }
+
 		// ---- Crafting station: plan with the game's own requirement matching ----
 
 		internal struct Move { public SlotController From; public int Amount; }
@@ -212,7 +269,7 @@ namespace BankInventoryMod
 			{
 				if (r.requiredAmount <= 0.0001f) continue;
 				missingBefore++;
-				foreach (SlotController sc in (includeInventory ? InventoryAndBank() : BankSlots()))
+				foreach (SlotController sc in Candidates(r, includeInventory))
 				{
 					if (r.requiredAmount <= 0.0001f) break;
 					int taken; used.TryGetValue(sc, out taken);
@@ -688,6 +745,7 @@ namespace BankInventoryMod
 
 		internal static void Shrink(SlotController from, int moved)
 		{
+			ForgetStockIndex();
 			ItemStack st = from.itemStack;
 			st.itemAmount -= moved;
 			if (st.itemAmount <= 0) from.RemoveItem();
@@ -1014,6 +1072,7 @@ namespace BankInventoryMod
 		{
 			try { CraftFromBank.TickAuto(); } catch (Exception) { }
 			try { CraftFromBank.Hooks.PumpTints(); } catch (Exception) { }
+			try { SyncBatchAmount(); } catch (Exception) { }
 			if (Time.unscaledTime < nextCheck) return;
 			nextCheck = Time.unscaledTime + 0.3f;
 			try { var mp = CraftFromBank.Station as manufacturingProcess; Recipe sr = CraftFromBank.ShownRecipe; fillShown = (mp != null && mp.SelectedFillRecipe != null) || (sr != null && sr.variantItemCategory == VariantCategory.LiquidContainer); } catch (Exception) { fillShown = false; }
@@ -1036,6 +1095,36 @@ namespace BankInventoryMod
 			if (sig == lastSig && Time.unscaledTime < nextForced) return;
 			lastSig = sig; nextForced = Time.unscaledTime + 3f;
 			Recalc();
+		}
+
+		// Batch Furniture Craft (a separate mod) has its own "how many" for the workbench. If it is installed, keep the two
+		// numbers equal: whichever one the player changed last wins. Found by name, so neither mod needs the other.
+		private static System.Reflection.FieldInfo batchAmount;
+		private static bool batchLooked;
+		private int lastBatch = 1, lastOwn = 1;
+
+		// The other mod has its own upper limit (99 unless changed); never hand it more than that.
+		private static int BatchMax(Type batch)
+		{
+			var field = batch.GetField("MaxAmount", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+			var entry = field != null ? field.GetValue(null) as ConfigEntry<int> : null;
+			return entry != null ? entry.Value : 99;
+		}
+
+		private void SyncBatchAmount()
+		{
+			if (!batchLooked)
+			{
+				batchLooked = true;
+				Type batch = AccessTools.TypeByName("BatchFurnitureCraftMod.BatchCraftPlugin");
+				if (batch != null) batchAmount = batch.GetField("Amount", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+			}
+			if (batchAmount == null || !CraftFromBank.WorkbenchOpen) return;
+			int theirs = (int)batchAmount.GetValue(null);
+			if (theirs != lastBatch) CraftFromBank.Amount = theirs;
+			else if (CraftFromBank.Amount != lastOwn) batchAmount.SetValue(null, Mathf.Min(CraftFromBank.Amount, BatchMax(batchAmount.DeclaringType)));
+			lastBatch = (int)batchAmount.GetValue(null);
+			lastOwn = CraftFromBank.Amount;
 		}
 
 		private bool fillShown;   // a Fill recipe or any recipe that outputs into a Liquid Container: show the container choice
