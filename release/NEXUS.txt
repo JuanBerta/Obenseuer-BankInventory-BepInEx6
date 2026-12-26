@@ -2,9 +2,12 @@
 A bank you can open anywhere with infinite, multi-page, searchable storage. Take crafting ingredients for as many crafts as you want straight from the bank and send leftovers back, and pay tenement upgrades with bank materials.
 
 === FILE DESCRIPTIONS ===
-Obenseuer-BankInventory-BepInEx6-v1.13.2.zip : Bank Inventory 1.13.2 for BepInEx 6. Extract into the Obenseuer folder (replaces the old DLL).
+Obenseuer-BankInventory-BepInEx6-v1.14.2.zip : Bank Inventory 1.14.2 for BepInEx 6. Extract into the Obenseuer folder (replaces the old DLL).
 
 === CHANGELOG (Nexus "Changelogs" tab) ===
+1.14.2
+- Much less stutter at stations: recipe buttons are reused instead of being recreated on every change (Crafting > ReuseRecipeButtons), and the list is not rebuilt twice in a row.
+- New setting Hover > AltHoverAtStations (on by default): turn it off if Alt + hover moves items at a station by accident.
 1.13.2
 - Fixed: stutter at cooking and crafting stations when the bank holds many items.
 - The workbench amount stays the same as Batch Furniture Craft's, if you use it.
