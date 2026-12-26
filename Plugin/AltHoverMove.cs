@@ -22,6 +22,7 @@ namespace BankInventoryMod
 	{
 		private static ConfigEntry<bool> altHoverOn;      // between inventories and storages
 		private static ConfigEntry<bool> altTradeOn;      // buying and selling in a shop
+		private static ConfigEntry<bool> altStationOn;    // moving while a crafting station is open
 		private static ManualLogSource log;
 
 		// Two items can't be moved in the same frame (one hover must never move twice).
@@ -35,6 +36,9 @@ namespace BankInventoryMod
 
 			altTradeOn = config.Bind("Hover", "AltHoverTrade", true,
 				"In a shop, hold Alt and hover an item to sell (your items) or buy (the shop's items) the whole stack at once. On by default.");
+
+			altStationOn = config.Bind("Hover", "AltHoverAtStations", false,
+				"Also use Alt hover while a crafting station, stove or farm is open. Off by default, because Alt is often held there for other things (such as Alt + Click on the Craft button) and items would move by accident.");
 
 			host.AddComponent<AltHoverMove>();
 
@@ -87,6 +91,8 @@ namespace BankInventoryMod
 				bool trading = TradePanel.instance != null && TradePanel.instance.activeTrade != null;
 				// Each case has its own setting, so one can be on while the other is off.
 				if (trading ? !altTradeOn.Value : !altHoverOn.Value) return;
+				// The game sets this while a station is open and clears it on exit.
+				if (!altStationOn.Value && CraftingBase.currentCraftingBase != null) return;
 				if (BottleRecyclingPanel.instance != null && BottleRecyclingPanel.instance.open) return;
 				if (LiquidStorage.currentStorage != null) return;
 

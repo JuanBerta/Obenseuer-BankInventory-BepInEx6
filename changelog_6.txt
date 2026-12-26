@@ -1,6 +1,10 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.14.1
+--------------------
+- Fixed: holding Alt at a crafting station moved items you passed the mouse over. Alt + hover now ignores stations unless Hover > AltHoverAtStations is on.
+
 v1.14.0
 --------------------
 - Much less stutter at stations: recipe buttons are reused instead of being recreated on every change (setting Crafting > ReuseRecipeButtons).
