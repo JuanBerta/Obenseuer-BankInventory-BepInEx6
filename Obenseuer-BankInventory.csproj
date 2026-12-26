@@ -65,6 +65,7 @@
       <HintPath>C:\Program Files (x86)\Steam\steamapps\common\Obenseuer\Obenseuer_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>C:\Program Files (x86)\Steam\steamapps\common\Obenseuer\Obenseuer_Data\Managed\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UI">
       <HintPath>C:\Program Files (x86)\Steam\steamapps\common\Obenseuer\Obenseuer_Data\Managed\UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
@@ -91,6 +92,7 @@
     <Compile Include="Plugin\BankStorage.cs" />
     <Compile Include="Plugin\BankBackup.cs" />
     <Compile Include="Plugin\CraftFromBank.cs" />
+    <Compile Include="Plugin\RecipeListReuse.cs" />
     <Compile Include="Plugin\BankSearch.cs" />
     <Compile Include="Plugin\AltHoverMove.cs" />
     <Compile Include="Plugin\AutoLoot.cs" />

@@ -1,6 +1,10 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.14.0
+--------------------
+- Much less stutter at stations: recipe buttons are reused instead of being recreated on every change (setting Crafting > ReuseRecipeButtons).
+
 v1.13.3
 --------------------
 - Shorter stutters when crafting: the station's recipe list is no longer rebuilt twice in a row when nothing changed.

@@ -51,6 +51,11 @@ namespace BankInventoryMod
 					new AcceptableValueList<string>("Station", "Bank")));
 			AutoPower = cfg.Bind("Crafting", "AutoPowerStations", true,
 				"Turn a station on when a craft starts there, and off again when its last craft finishes (only stations this turned on).");
+			RecipeListReuse.Enabled = cfg.Bind("Crafting", "ReuseRecipeButtons", true,
+				"Keep a station's recipe buttons and reuse them instead of recreating them all on every change. Much less stutter when crafting. Takes effect after a restart.").Value;
+			if (RecipeListReuse.Enabled)
+				try { new Harmony("com.juanberta.obenseuer.bankinventory.listreuse").PatchAll(typeof(RecipeListReuse)); }
+				catch (Exception e) { RecipeListReuse.Enabled = false; if (log != null) log.LogError("Patch skipped (recipe button reuse): " + e.Message); }
 			try { new Harmony("com.juanberta.obenseuer.bankinventory.assist").PatchAll(typeof(CraftFromBank.Assist)); }
 			catch (Exception e) { logger.LogWarning("Station assist patches: " + e.Message); }
 			try { new Harmony("com.juanberta.obenseuer.bankinventory.craft").PatchAll(typeof(CraftFromBank.Hooks)); }
@@ -1024,10 +1029,18 @@ namespace BankInventoryMod
 			private static int tintEpoch;
 			private static float tintSigAt = -10f;
 			private static CraftingBase tintStation;
-			private static readonly Dictionary<Recipe, bool> tintCache = new Dictionary<Recipe, bool>();       // last known answer
-			private static readonly Dictionary<Recipe, int> tintEpochOf = new Dictionary<Recipe, int>();      // stock epoch it was computed in
-			private static readonly Dictionary<Recipe, GameObject> tintPendingGo = new Dictionary<Recipe, GameObject>();
-			private static readonly HashSet<Recipe> tintQueued = new HashSet<Recipe>();
+			private static readonly Dictionary<Recipe, bool> tintCache = new Dictionary<Recipe, bool>(ById.Instance);       // last known answer
+			private static readonly Dictionary<Recipe, int> tintEpochOf = new Dictionary<Recipe, int>(ById.Instance);      // stock epoch it was computed in
+			private static readonly Dictionary<Recipe, GameObject> tintPendingGo = new Dictionary<Recipe, GameObject>(ById.Instance);
+			private static readonly HashSet<Recipe> tintQueued = new HashSet<Recipe>(ById.Instance);
+
+			// The game lists a new copy of each recipe on every rebuild, so remember colours by recipe id, not by object.
+			private sealed class ById : IEqualityComparer<Recipe>
+			{
+				internal static readonly ById Instance = new ById();
+				public bool Equals(Recipe a, Recipe b) { return ReferenceEquals(a, b) || (a != null && b != null && a.ID == b.ID); }
+				public int GetHashCode(Recipe r) { return r.ID.GetHashCode(); }
+			}
 			private static readonly Queue<Recipe> tintQueue = new Queue<Recipe>();
 
 			// Notices a change of station or stock (fingerprint checked 4 times a second). Old answers stay on screen
