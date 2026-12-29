@@ -1,6 +1,11 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.14.4
+--------------------
+- Shorter bank header ("Bank — ..."), so it is no longer cut off by the buttons.
+- The log now shows how long each step of opening the bank takes.
+
 v1.14.3
 --------------------
 - Faster: opening a big bank (O) now only draws the items that are on screen, instead of every slot in the bank.

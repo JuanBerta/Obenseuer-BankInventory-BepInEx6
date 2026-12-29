@@ -10,7 +10,7 @@ using OS.Items;
 
 namespace BankInventoryMod
 {
-	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.14.3")]
+	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.14.4")]
 	public class BankInventoryPlugin : BaseUnityPlugin
 	{
 		private BankStorage bank;
@@ -221,14 +221,27 @@ namespace BankInventoryMod
 
 			GameUIController.instance.ShowGameMenu(false, true, MenuPanels.Storage, MenuPageNames.Inventory);
 			Inventory.instance.ForeignSlots = bank.Slots;
+			long menuMs = timer.ElapsedMilliseconds;
 
 			// Create the slot UIs once, then show only the current page.
 			BindAllSlots();
+			long framesMs = timer.ElapsedMilliseconds;
 			ApplyPageVisibility();
+			long itemsMs = timer.ElapsedMilliseconds;
 			UpdateTitle();
 			EnsureQuickStackButton();
-			BankLog("Bank opened in " + timer.ElapsedMilliseconds + " ms (" + bank.Slots.Length + " slots).");
+			long totalMs = timer.ElapsedMilliseconds;
+			BankLog("Bank opened in " + totalMs + " ms (" + bank.Slots.Length + " slots): game menu " + menuMs +
+				", slot frames " + (framesMs - menuMs) + ", visible items " + (itemsMs - framesMs) + ", header " + (totalMs - itemsMs) + ".");
+			// The screen is only redrawn after this method ends, so also time the first frame.
+			StartCoroutine(LogFirstFrame(timer));
 			return true;
+		}
+
+		private System.Collections.IEnumerator LogFirstFrame(System.Diagnostics.Stopwatch timer)
+		{
+			yield return null;
+			BankLog("Bank first frame after " + timer.ElapsedMilliseconds + " ms.");
 		}
 
 		/// <summary>A save is loading and the bank's slots are about to be rebuilt: close the panel first so it
@@ -491,13 +504,13 @@ namespace BankInventoryMod
 		private void UpdateTitle()
 		{
 			int total = bank.TotalPages;
-			string title = "Bank Inventory \u2014 Page " + (bank.CurrentPage + 1) + "/" + total;
-			if (BankScroll.Active) title = "Bank Inventory \u2014 " + bank.Slots.Length + " slots";
+			string title = "Bank \u2014 Page " + (bank.CurrentPage + 1) + "/" + total;
+			if (BankScroll.Active) title = "Bank \u2014 " + bank.Slots.Length + " slots";
 			if (BankSearch.Active)
 			{
 				int found = 0;
 				foreach (SlotController sc in bank.Slots) if (sc != null && BankSearch.Matches(sc.itemStack)) found++;
-				title = "Bank Inventory \u2014 " + found + " found" + (!BankScroll.Active && found > bank.PageSize ? " (first " + bank.PageSize + ")" : "");
+				title = "Bank \u2014 " + found + " found" + (!BankScroll.Active && found > bank.PageSize ? " (first " + bank.PageSize + ")" : "");
 			}
 			if (BankSearch.Active && title == lastTitle && bank.title == title) return;
 			lastTitle = title;
