@@ -252,7 +252,7 @@ namespace BankInventoryMod
 				if (i >= lo && i < hi)
 				{
 					Place((RectTransform)sc.slot.transform, i);
-					if (!go.activeSelf) go.SetActive(true);
+					BankInventoryPlugin.ShowSlot(sc);
 				}
 				else if (go.activeSelf)
 				{

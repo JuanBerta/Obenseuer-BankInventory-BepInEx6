@@ -10,7 +10,7 @@ using OS.Items;
 
 namespace BankInventoryMod
 {
-	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.14.2")]
+	[BepInPlugin("com.juanberta.obenseuer.bankinventory", "Obenseuer Bank Inventory", "1.14.3")]
 	public class BankInventoryPlugin : BaseUnityPlugin
 	{
 		private BankStorage bank;
@@ -214,6 +214,7 @@ namespace BankInventoryMod
 			    Inventory.instance.storagePanelUI == null)
 				return false;
 
+			var timer = System.Diagnostics.Stopwatch.StartNew();
 			bankOpen = true;
 			bank.CurrentPage = 0;
 			bank.title = "Bank Inventory";
@@ -226,6 +227,7 @@ namespace BankInventoryMod
 			ApplyPageVisibility();
 			UpdateTitle();
 			EnsureQuickStackButton();
+			BankLog("Bank opened in " + timer.ElapsedMilliseconds + " ms (" + bank.Slots.Length + " slots).");
 			return true;
 		}
 
@@ -336,29 +338,36 @@ namespace BankInventoryMod
 				SlotController sc = bank.Slots[i];
 				sc.SetAllowedCategories(bank.AllowedCategories);
 				sc.SetForbiddenCategories(bank.ForbiddenCategories);
+
+				// Only the empty slot frame is prepared here; its item icon is drawn by ShowSlot when the
+				// slot is really on screen. Drawing every slot on each opening made a big bank lag.
 				if (sc.slot == null)
 				{
-					sc.CaptureSlot(panel);
+					// Created under the inactive holder so Unity does no work for it until it is shown.
+					GameObject go = Object.Instantiate(Inventory.instance.inventoryPanelUI.inventorySlot, SlotHolder());
+					go.SetActive(false);
+					sc.slot = go.GetComponent<Slot>();
 				}
-				else
-				{
-					// a slot UI kept from the last opening: back into the panel
-					sc.slot.transform.SetParent(panel, false);
-					sc.slot.gameObject.SetActive(true);
-					sc.slot.SetSlotController(sc);
-				}
+				// appended in slot order, so the grid keeps the bank's order
+				sc.slot.transform.SetParent(panel, false);
 
 				// The bank slot UI is instantiated from the player inventory prefab,
 				// which may carry playerSlot=true. The game decides "cross storage"
 				// dragging through Slot.playerSlot (Slot.IsOtherStorage), so bank slots
 				// must always be marked as non-player slots.
-				if (sc.slot != null)
-					sc.slot.playerSlot = false;
+				sc.slot.playerSlot = false;
 			}
 
 			// Scrollable view: wrap the slot panel in a clipped, scrolling viewport (does nothing when the setting is off).
 			if (BankScroll.Active)
 				BankScroll.Attach(panel.gameObject);
+		}
+
+		/// <summary>Switch a slot on and, the first time since the bank was opened, draw its item.</summary>
+		internal static void ShowSlot(SlotController sc)
+		{
+			if (!sc.slot.gameObject.activeSelf) sc.slot.gameObject.SetActive(true);
+			if (sc.slot.GetActiveController() != sc) sc.slot.SetSlotController(sc);
 		}
 
 		/// <summary>Show only the slots belonging to the current page, hide the rest.
@@ -404,7 +413,8 @@ namespace BankInventoryMod
 					if (sc == null || sc.slot == null || sc.slot.gameObject == null) continue;
 					bool show = shown < bank.PageSize && BankSearch.Matches(sc.itemStack);
 					if (show) shown++;
-					if (sc.slot.gameObject.activeSelf != show) sc.slot.gameObject.SetActive(show);
+					if (show) ShowSlot(sc);
+					else if (sc.slot.gameObject.activeSelf) sc.slot.gameObject.SetActive(false);
 				}
 				return;
 			}
@@ -415,8 +425,9 @@ namespace BankInventoryMod
 			for (int i = 0; i < bank.Slots.Length; i++)
 			{
 				SlotController sc = bank.Slots[i];
-				if (sc != null && sc.slot != null && sc.slot.gameObject != null)
-					sc.slot.gameObject.SetActive(i >= start && i < end);
+				if (sc == null || sc.slot == null || sc.slot.gameObject == null) continue;
+				if (i >= start && i < end) ShowSlot(sc);
+				else sc.slot.gameObject.SetActive(false);
 			}
 		}
 

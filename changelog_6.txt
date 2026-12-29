@@ -1,6 +1,10 @@
 ﻿Obenseuer BankInventory - Changelog (BepInEx 6 flavour)
 =======================================================
 
+v1.14.3
+--------------------
+- Faster: opening a big bank (O) now only draws the items that are on screen, instead of every slot in the bank.
+
 v1.14.2
 --------------------
 - Hover > AltHoverAtStations is now on by default.
